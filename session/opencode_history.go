@@ -5,8 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
 const opencodeSessions = "SELECT id, title, directory, time_updated, revert FROM session_v2"
@@ -219,4 +226,91 @@ func opencodeParts(raw json.RawMessage) []Part {
 		return parts
 	}
 	return []Part{{Kind: AttachmentPart, Name: p.Type}}
+}
+
+// writeOpenCode has the background service add the session, since nothing else
+// may write to its store.
+func writeOpenCode(ctx context.Context, dir string, d *draft) (Saved, error) {
+	if own, err := (Host{}).Store(OpenCode); err != nil || own.Dir != dir {
+		return Saved{}, fmt.Errorf("OpenCode adds sessions to its own store only, not to %s", dir)
+	}
+	service, err := Host{}.openCodeService()
+	if err != nil {
+		return Saved{}, errors.New("the OpenCode background service, which adds the session, is not registered; start OpenCode first")
+	}
+	id, now := "ses_"+opencodeID(0), time.Now().UnixMilli()
+	location := map[string]string{"directory": d.cwd}
+	body := encode(map[string]any{"location": location, "messages": opencodeMessages(d), "info": map[string]any{
+		"id": id, "title": d.title, "projectID": "", "location": location, "time": map[string]int64{"created": now, "updated": now}, "cost": 0,
+		"tokens": map[string]any{"input": 0, "output": 0, "reasoning": 0, "cache": map[string]int{"read": 0, "write": 0}},
+	}})
+	response, err := service.Do(ctx, http.MethodPost, "/api/experimental/session/import", body)
+	if err != nil {
+		return Saved{}, fmt.Errorf("the OpenCode background service, which adds the session, does not answer: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		answer, _ := io.ReadAll(response.Body)
+		return Saved{}, fmt.Errorf("OpenCode answered the import of a session with %s: %.500s", response.Status, answer)
+	}
+	return Saved{Identity: Identity{ID: id}, Path: filepath.Join(dir, "opencode.db")}, nil
+}
+
+// opencodeID returns an ID without its prefix. Like those of OpenCode, it
+// ascends with the time, and within a session with n.
+func opencodeID(n int) string {
+	return fmt.Sprintf("%012x%.14s", (time.Now().UnixMilli()<<12+int64(n))&(1<<48-1), strings.ReplaceAll(host.UUID(), "-", ""))
+}
+
+// opencodeMessages returns the draft as an export of OpenCode has it. A turn
+// without a marker at its end reads as interrupted.
+func opencodeMessages(d *draft) (list []map[string]any) {
+	add := func(kind string, at time.Time, message map[string]any) {
+		message["type"], message["id"] = kind, "msg_"+opencodeID(len(list))
+		message["time"] = map[string]int64{"created": at.UnixMilli(), "completed": at.UnixMilli()}
+		list = append(list, message)
+	}
+	running := false
+	end := func(at time.Time) {
+		if running {
+			add("idle", at, map[string]any{"outcome": "succeeded"})
+		}
+		running = false
+	}
+	calls := map[string]map[string]any{} // the states, by ID
+	last := time.Time{}
+	for _, r := range d.records {
+		switch {
+		case r.Role == ToolRole:
+			for _, p := range r.Parts {
+				if state := calls[p.CallID]; p.Failed {
+					state["status"], state["error"] = "error", map[string]string{"type": "unknown", "message": p.Text}
+				} else {
+					state["status"], state["content"] = "completed", []any{map[string]string{"type": "text", "text": p.Text}}
+				}
+			}
+		case r.Role == AssistantRole:
+			content, finish := []any{}, "stop"
+			for _, p := range r.Parts {
+				if p.Kind == TextPart {
+					content = append(content, map[string]any{"type": "text", "text": p.Text})
+					continue
+				}
+				finish, calls[p.CallID] = "tool-calls", map[string]any{"input": p.Input}
+				at := map[string]int64{"created": r.Time.UnixMilli(), "completed": r.Time.UnixMilli()}
+				content = append(content, map[string]any{"type": "tool", "id": p.CallID, "name": p.Name, "state": calls[p.CallID], "time": at})
+			}
+			add("assistant", r.Time, map[string]any{"agent": "build", "model": map[string]string{"providerID": transferred, "id": transferred}, "content": content, "finish": finish})
+		case r.aside:
+			end(r.Time)
+			add("synthetic", r.Time, map[string]any{"text": r.text()})
+		default:
+			end(r.Time)
+			add("user", r.Time, map[string]any{"text": r.text()})
+			running = true
+		}
+		last = r.Time
+	}
+	end(last)
+	return list
 }

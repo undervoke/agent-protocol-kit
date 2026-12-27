@@ -199,3 +199,72 @@ func TestAntigravityTransfer(t *testing.T) {
 		return agyACP(r)
 	})
 }
+
+// opens continues a conversation of another machine in a terminal. There a
+// harness restores more of a session than for a worker, such as its model, so a
+// session that a worker resumes can still fail for the user. Delete each caller
+// when its surface leaves conversation_transfer.
+func (r *rig) opens(surface session.Surface, start func(made *session.Saved)) {
+	r.t.Helper()
+	record := func(turn string, role session.Role, part session.Part) session.Record {
+		return session.Record{Kind: session.MessageRecord, Role: role, Turn: turn, Time: time.Now().Add(-time.Hour), Parts: []session.Part{part}}
+	}
+	said := func(turn string, role session.Role, text string) session.Record {
+		return record(turn, role, session.Part{Kind: session.TextPart, Text: text})
+	}
+	c := session.Conversation{
+		Turns: []session.Turn{{ID: "1", State: session.Completed}, {ID: "2", State: session.Interrupted}},
+		Context: session.Context{Records: []session.Record{
+			said("1", session.UserRole, "INPUT-1"),
+			record("1", session.AssistantRole, session.Part{Kind: session.ToolCallPart, CallID: "call_1", Name: "Other", Input: json.RawMessage(`{"command":"CALL-1"}`)}),
+			record("1", session.ToolRole, session.Part{Kind: session.ToolResultPart, CallID: "call_1", Name: "Other", Text: "RESULT-1"}),
+			said("1", session.AssistantRole, "ANSWER-1"),
+			said("2", session.UserRole, "INPUT-2"),
+			record("2", session.AssistantRole, session.Part{Kind: session.ToolCallPart, CallID: "call_2", Name: "Other", Input: json.RawMessage(`{"command":"CALL-2"}`)}),
+			record("2", session.ToolRole, session.Part{Kind: session.ToolResultPart, CallID: "call_2", Name: "Other", Text: "RESULT-2", Failed: true}),
+		}},
+	}
+	made, err := session.Create(r.t.Context(), c, session.Destination{Store: r.store(surface), CWD: r.work})
+	if err != nil || made.Outcome != session.Created {
+		r.t.Fatalf("create: %+v %v", made, err)
+	}
+	start(made.Session)
+	r.send(made.Session.Identity, "NEXT-1")
+	sent := r.m.call(0)
+	for _, text := range []string{"INPUT-1", "CALL-1", "RESULT-1", "ANSWER-1", "INPUT-2", "CALL-2", "RESULT-2", "NEXT-1"} {
+		if !strings.Contains(sent, text) {
+			r.t.Errorf("the opened session lacks %s", text)
+		}
+	}
+	if model := requestedModel([]byte(sent)); model == "transferred" {
+		r.t.Error("the opened session asks for the model that stands for the unknown one")
+	}
+	// The new session can be the source of the next one.
+	if again := texts(r.read(session.Selection{Store: r.store(surface), ID: made.Session.ID}).Context.Records); !strings.Contains(again, "RESULT-1") {
+		r.t.Errorf("completed turns of the new session:\n%s", again)
+	}
+	if r.t.Failed() {
+		r.t.Logf("sent:\n%.6000s", sent)
+	}
+}
+
+func TestClaudeInteractiveTransfer(t *testing.T) {
+	r := claudeRig(t)
+	r.opens(session.ClaudeCode, func(made *session.Saved) { r.terminal("claude", "--resume", made.ID) })
+}
+
+func TestPiInteractiveTransfer(t *testing.T) {
+	r := piRig(t)
+	r.write(".pi/agent/extensions/apk-receiver.ts", message.PiReceiver)
+	r.opens(session.Pi, func(made *session.Saved) { r.terminal("pi", "--session", made.Path) })
+}
+
+func TestOpenCodeTransfer(t *testing.T) {
+	r := openCodeRig(t)
+	startOpenCode(r)
+	// Create asks the service of its own environment.
+	t.Setenv("HOME", r.home)
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("XDG_STATE_HOME", "")
+	r.opens(session.OpenCode, func(made *session.Saved) { r.terminal("opencode", "--session", made.ID) })
+}

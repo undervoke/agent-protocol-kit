@@ -106,7 +106,7 @@ type archive struct {
 var archives = map[string]archive{
 	"claude-code": {listClaude, readClaude, writeClaude},
 	"codex":       {listCodex, readCodex, nil},
-	"opencode":    {listOpenCode, readOpenCode, nil},
+	"opencode":    {listOpenCode, readOpenCode, writeOpenCode},
 	"pi":          {listPi, readPi, writePi},
 	"antigravity": {listAntigravity, readAntigravity, writeAntigravity},
 	"grok":        {listGrok, nil, nil},

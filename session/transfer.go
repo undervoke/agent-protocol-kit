@@ -13,10 +13,10 @@ import (
 	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
-// Destination is where a new worker session goes.
+// Destination is where a new session goes.
 type Destination struct {
 	Store Store `json:"store"`
-	// CWD is the directory that the worker will run in.
+	// CWD is the directory that the harness will run in.
 	CWD string `json:"cwd"`
 }
 
@@ -87,11 +87,20 @@ const transferred = "transferred"
 
 const milliseconds = "2006-01-02T15:04:05.000Z"
 
-// Transfer writes the selected context to a new session that a worker can
-// resume. It calls no model and changes neither the source nor another session.
-// The new session holds earlier tool calls as records with their results, which
-// the harness does not run again.
+// Transfer writes the selected context to a new session, as Create does.
 func Transfer(ctx context.Context, from Selection, to Destination) (Transferred, error) {
+	c, err := Read(ctx, from)
+	if err != nil {
+		return Transferred{Changes: []string{}, Unverified: []string{}}, err
+	}
+	return Create(ctx, c, to)
+}
+
+// Create writes the context of a conversation, which can come from another
+// machine, to a new session that the harness can resume. It calls no model and
+// changes no other session. The new session holds earlier tool calls as records
+// with their results, which the harness does not run again.
+func Create(ctx context.Context, c Conversation, to Destination) (Transferred, error) {
 	result := Transferred{Changes: []string{}, Unverified: []string{}}
 	a, err := to.Store.archive()
 	if err != nil {
@@ -107,10 +116,6 @@ func Transfer(ctx context.Context, from Selection, to Destination) (Transferred,
 	if !capabilities.Supports("conversation_transfer", "target") {
 		result.Outcome, result.Reason = Unsupported, capabilities.Find("conversation_transfer", "target").Note
 		return result, nil
-	}
-	c, err := Read(ctx, from)
-	if err != nil {
-		return result, err
 	}
 	result.Retry, result.Unverified = c.Retry, append(result.Unverified, c.Limits...)
 	d := &draft{title: c.Title}

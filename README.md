@@ -47,7 +47,7 @@ if err != nil {
 receipt, err := message.Inject(ctx, conn, message.Message{Text: "The build finished."})
 ```
 
-Saved sessions need no running agent. This copies what a session still has in context into a new one that a worker can resume:
+Saved sessions need no running agent. This copies what a session still has in context into a new one, here for a worker:
 
 ```go
 store, err := session.Host{}.Store(session.OpenCode)

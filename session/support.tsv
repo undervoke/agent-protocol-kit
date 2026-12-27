@@ -107,13 +107,13 @@ conversation_history	retry	antigravity-acp	adapter	""	1.6.1	the input needs the 
 conversation_history	retry	claude-stream-json	native	""	2.1.354	by the UUID of the message
 conversation_history	retry	pi-rpc	adapter	""	1.10.0	the input needs the reference from before it and its exact text
 conversation_history	retry	grok-acp	unsupported	""	""	see records
-conversation_transfer	target	opencode	unsupported	""	""	APK creates sessions for workers only
-conversation_transfer	target	antigravity-cli	unsupported	""	""	APK creates sessions for workers only
-conversation_transfer	target	claude-code	unsupported	""	""	APK creates sessions for workers only
-conversation_transfer	target	codex-desktop	unsupported	""	""	APK creates sessions for workers only
-conversation_transfer	target	pi	unsupported	""	""	APK creates sessions for workers only
-conversation_transfer	target	grok-cli	unsupported	""	""	APK creates sessions for workers only
-conversation_transfer	target	hermes	unsupported	""	""	APK creates sessions for workers only
+conversation_transfer	target	opencode	adapter	""	2.5.1	its background service has to run, and adds the session
+conversation_transfer	target	antigravity-cli	unsupported	""	""	APK creates sessions of antigravity-acp only
+conversation_transfer	target	claude-code	adapter	""	2.1.358	""
+conversation_transfer	target	codex-desktop	unsupported	""	""	APK has no writer for its stored format
+conversation_transfer	target	pi	adapter	""	1.11.0	resume it by its path
+conversation_transfer	target	grok-cli	unsupported	""	""	its stored format is undocumented
+conversation_transfer	target	hermes	unsupported	""	""	APK has no writer for its stored format
 conversation_transfer	target	cursor-sdk	adapter	""	""	verified against a local stand-in for the Cursor service only
 conversation_transfer	target	antigravity-acp	adapter	""	1.6.1	""
 conversation_transfer	target	claude-stream-json	adapter	""	2.1.354	""

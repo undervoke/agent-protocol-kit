@@ -81,6 +81,12 @@ var methods = map[string]func(call, json.RawMessage) (any, error){
 	}) (any, error) {
 		return session.Transfer(c, p.From, p.To)
 	}),
+	"session.create": method(func(c call, p struct {
+		Conversation session.Conversation
+		To           session.Destination
+	}) (any, error) {
+		return session.Create(c, p.Conversation, p.To)
+	}),
 
 	"message.inject": connected(func(c call, connection session.Connection, p struct {
 		reached

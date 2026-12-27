@@ -284,10 +284,15 @@ export function mark(store: Store, session_id: string, { signal }: CallOptions =
   return call("session.mark", { store, session_id }, { signal });
 }
 
-/**
- * Writes the selected context to a new session that a worker can resume in `cwd`. It calls no
- * model and changes neither the source nor another session.
- */
+/** Writes the selected context to a new session, as `create` does. */
 export function transfer(from: Selection, to: { store: Store; cwd: string }, { signal }: CallOptions = {}): Promise<Transferred> {
   return call("session.transfer", { from, to }, { signal });
+}
+
+/**
+ * Writes the context of a conversation, which can come from another machine, to a new session that
+ * its harness can resume in `cwd`. It calls no model and changes no other session.
+ */
+export function create(conversation: Conversation, to: { store: Store; cwd: string }, { signal }: CallOptions = {}): Promise<Transferred> {
+  return call("session.create", { conversation, to }, { signal });
 }
