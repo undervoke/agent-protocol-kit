@@ -159,6 +159,8 @@ export interface Selection {
   path?: string;
   /** Also takes the turns that failed, were interrupted or are in progress. */
   unfinished?: boolean;
+  /** Takes those that failed or were interrupted, but not the one in progress, which is the caller's own when it runs in the session. */
+  stopped?: boolean;
   /** An input that the caller will send again, to leave out of the context. */
   retry?: Input;
 }

@@ -24,9 +24,17 @@ type Selection struct {
 	// Unfinished also takes the turns that failed, were interrupted or are in
 	// progress. Without it only completed turns count.
 	Unfinished bool `json:"unfinished,omitempty"`
+	// Stopped takes those that failed or were interrupted, but not the one in
+	// progress, which is the caller's own when it runs in the session.
+	Stopped bool `json:"stopped,omitempty"`
 	// Retry is an input that the caller will send again, to leave out of the
 	// context.
 	Retry *Input `json:"retry,omitempty"`
+}
+
+// takes reports whether the turns in a state count.
+func (s Selection) takes(state TurnState) bool {
+	return state == Completed || s.Unfinished || s.Stopped && state != InProgress
 }
 
 // Input identifies one input that the caller sent. The text alone never does:
@@ -491,17 +499,17 @@ func (s Store) Mark(ctx context.Context, id string) (Reference, error) {
 func (t *transcript) conversation(s Selection) Conversation {
 	c := Conversation{Saved: t.Saved, Turns: append([]Turn{}, t.turns...), Records: []Record{}, Compactions: []Compaction{}, Limits: []string{}}
 	for _, r := range t.records {
-		if s.Unfinished || t.state(r.Turn) == Completed {
+		if s.takes(t.state(r.Turn)) {
 			c.Records = append(c.Records, r)
 		}
 	}
-	from, used := t.base(s.Unfinished)
+	from, used := t.base(s)
 	for _, one := range t.compactions {
-		if s.Unfinished || t.state(one.Turn) == Completed || used && one.ID == from.ID {
+		if s.takes(t.state(one.Turn)) || used && one.ID == from.ID {
 			c.Compactions = append(c.Compactions, one.Compaction)
 		}
 	}
-	c.Context = t.context(s.Unfinished, from, used)
+	c.Context = t.context(s, from, used)
 	if s.Retry != nil {
 		c.Retry = t.retry(*s.Retry)
 		if c.Retry.Outcome == Excluded {
@@ -514,19 +522,19 @@ func (t *transcript) conversation(s Selection) Conversation {
 
 // base returns the compaction that the context of the selected turns starts
 // from: the last one whose summary tells of nothing else.
-func (t *transcript) base(unfinished bool) (compaction, bool) {
-	other := func(r Record) bool { return r.Kind == MessageRecord && t.state(r.Turn) != Completed }
+func (t *transcript) base(s Selection) (compaction, bool) {
+	other := func(r Record) bool { return r.Kind == MessageRecord && !s.takes(t.state(r.Turn)) }
 	for _, one := range slices.Backward(t.compactions) {
-		if unfinished || !slices.ContainsFunc(t.records[:one.kept], other) {
+		if !slices.ContainsFunc(t.records[:one.kept], other) {
 			return one, true
 		}
-		t.limit("compaction %s is left out, because its summary also covers turns that did not complete; the records from before it stand instead", one.ID)
+		t.limit("compaction %s is left out, because its summary also covers turns that are left out; the records from before it stand instead", one.ID)
 	}
 	return compaction{}, false
 }
 
 // context puts together what the model would get.
-func (t *transcript) context(unfinished bool, from compaction, used bool) Context {
+func (t *transcript) context(s Selection, from compaction, used bool) Context {
 	c := Context{Records: []Record{}, Summary: NoSummary, Missing: slices.Clone(t.contextMissing)}
 	records := t.records
 	if used {
@@ -539,7 +547,7 @@ func (t *transcript) context(unfinished bool, from compaction, used bool) Contex
 	}
 	for _, r := range records {
 		summary := r.Kind == SummaryRecord && r.index < 0 && c.Summary == ReadableSummary
-		if r.Kind != MessageRecord && !summary || t.hidden[r.ID] || !unfinished && t.state(r.Turn) != Completed {
+		if r.Kind != MessageRecord && !summary || t.hidden[r.ID] || !s.takes(t.state(r.Turn)) {
 			continue
 		}
 		if parts, edited := t.edited[r.ID]; edited {
