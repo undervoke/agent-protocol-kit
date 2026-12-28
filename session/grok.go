@@ -1,12 +1,17 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/undervoke/agent-protocol-kit/internal/jsonrpc"
@@ -25,7 +30,7 @@ func runningGrok(ctx context.Context, h Host) ([]Process, error) {
 	var sessions []struct {
 		SessionID string `json:"session_id"`
 		PID       int
-		PIDStart  int64 `json:"pid_start"` // in microseconds since 1970
+		PIDStart  int64 `json:"pid_start"`
 	}
 	err := readJSON(filepath.Join(h.dir("GROK_HOME", ".grok"), "active_sessions.json"), &sessions)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(sessions) == 0 {
@@ -42,12 +47,24 @@ func runningGrok(ctx context.Context, h Host) ([]Process, error) {
 	}
 	var open []Process
 	for i, p := range list {
-		// ps tells whole seconds, and no time for a process that ended.
-		if started := time.UnixMicro(sessions[i].PIDStart); started.Sub(p.Started).Abs() < 2*time.Second {
+		if startedAt(p, sessions[i].PIDStart) {
 			open = append(open, p)
 		}
 	}
 	return open, nil
+}
+
+// startedAt compares a process with the start that Grok Build entered for it:
+// the starttime of /proc/PID/stat on Linux, and microseconds since 1970 on macOS.
+func startedAt(p Process, start int64) bool {
+	if runtime.GOOS == "linux" {
+		stat, _ := os.ReadFile(fmt.Sprintf("/proc/%d/stat", p.PID))
+		// The name of the program is in parentheses and can contain spaces.
+		fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
+		return len(fields) > 19 && fields[19] == strconv.FormatInt(start, 10)
+	}
+	// ps tells whole seconds, and no time for a process that ended.
+	return time.UnixMicro(start).Sub(p.Started).Abs() < 2*time.Second
 }
 
 // listGrok asks an agent of Grok Build, whose store has no documented format.
