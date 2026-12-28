@@ -20,9 +20,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - harness: Claude
+            command: claude
+            install: npm install -g @anthropic-ai/claude-code
+          - harness: OpenCode
+            command: opencode
+            install: npm install -g @opencode/cli
           - harness: Pi
             command: pi
             install: npm install -g @earendil-works/pi-coding-agent
+          - harness: Antigravity
+            command: agy
+            install: curl -fsSL https://antigravity.google/cli/install.sh | bash
+          - harness: Grok
+            command: grok
+            install: curl -fsSL https://x.ai/cli/unified/install.sh | bash
           - harness: Hermes
             command: hermes
             install: curl -fsSL https://hermesagent.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use --no-gateway-service
