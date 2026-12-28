@@ -2,7 +2,10 @@ name: compat
 
 on:
   push:
-    branches: [ci-compat]
+    branches: [main]
+  schedule: # daily, since a harness can break a case without a change here
+    - cron: "17 20 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
