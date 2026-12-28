@@ -39,15 +39,16 @@ func (r *rig) prepare(surface session.Surface, l models.Launch) models.Prepared 
 	return p
 }
 
-// types enters the first prompt into a terminal once it takes input.
+// types enters the first prompt into a terminal. One that is still starting can
+// show the text and then draw an empty input over it.
 func (r *rig) types(text string) {
 	r.t.Helper()
-	r.wait("the terminal to take input", func() bool {
-		r.tmux("send-keys", "-l", text)
-		time.Sleep(300 * time.Millisecond)
-		return strings.Contains(r.tmux("capture-pane", "-p"), text)
-	})
 	r.wait("the prompt to be sent", func() bool {
+		if !strings.Contains(r.tmux("capture-pane", "-p"), text) {
+			r.tmux("send-keys", "-l", text)
+			time.Sleep(300 * time.Millisecond)
+			return false
+		}
 		r.tmux("send-keys", "Enter")
 		time.Sleep(time.Second)
 		return r.m.count() > 0
