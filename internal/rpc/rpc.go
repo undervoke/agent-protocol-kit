@@ -13,6 +13,7 @@ import (
 
 	"github.com/undervoke/agent-protocol-kit/hook"
 	"github.com/undervoke/agent-protocol-kit/message"
+	"github.com/undervoke/agent-protocol-kit/model"
 )
 
 // frame is a call when it has a Method, a question to the caller when it has
@@ -173,6 +174,8 @@ func describe(err error) *failure {
 		f.Details = map[string]any{"code": "unsupported", "surface": feature.Surface, "protocol": feature.Protocol, "feature": feature.Feature}
 	case errors.Is(err, message.ErrNotConnectable):
 		f.Details = map[string]any{"code": "not_connectable"}
+	case errors.Is(err, model.ErrNotRunning):
+		f.Details = map[string]any{"code": "not_running"}
 	case errors.Is(err, errAborted):
 		f.Details = map[string]any{"code": "aborted"}
 	}

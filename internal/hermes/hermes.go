@@ -21,6 +21,10 @@ import (
 // ErrAbsent means that no gateway serves the home, so it has no open session.
 var ErrAbsent = errors.New("no Hermes gateway runs for this home")
 
+// ErrNotReady means that the gateway takes no clients at the moment, such as
+// while it starts.
+var ErrNotReady = errors.New("the Hermes gateway is not ready")
+
 // Refusal is an answer of the gateway that it did not do what was asked. Any
 // other error of a request leaves its outcome unknown.
 type Refusal struct{ Reason, Message string }

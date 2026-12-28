@@ -1,5 +1,6 @@
-// Package model lists the models a harness offers, reports its automatic
-// compaction threshold and plans how to change it.
+// Package model lists the models a harness offers, selects the one that a new
+// session starts with, reports the automatic compaction threshold and plans how
+// to change it.
 package model
 
 import (

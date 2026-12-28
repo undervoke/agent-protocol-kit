@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/undervoke/agent-protocol-kit/internal/opencode"
@@ -37,7 +38,7 @@ func openCode(ctx context.Context, q Query) ([]Model, error) {
 	if err := json.Unmarshal(line, &server); err != nil {
 		return nil, fmt.Errorf("opencode: %w: %s", err, line)
 	}
-	offered, err := openCodeOffer(ctx, opencode.Server{URL: server.URL, Password: password})
+	offered, err := openCodeOffer(ctx, opencode.Server{URL: server.URL, Password: password}, "")
 	var list []Model
 	for _, m := range offered {
 		if !m.Enabled {
@@ -55,14 +56,19 @@ func openCode(ctx context.Context, q Query) ([]Model, error) {
 	return list, err
 }
 
-// openCodeOffer waits for the plugins of OpenCode, which provide the models.
-func openCodeOffer(ctx context.Context, server opencode.Server) (offered []openCodeModel, err error) {
+// openCodeOffer waits for the plugins of OpenCode, which provide the models. dir
+// is the directory to ask for, or "" for that of the server.
+func openCodeOffer(ctx context.Context, server opencode.Server, dir string) (offered []openCodeModel, err error) {
+	at := ""
+	if dir != "" {
+		at = "?" + url.Values{"location[directory]": {dir}}.Encode()
+	}
 	plugins := []struct{}{}
 	for began := time.Now(); len(plugins) == 0 && time.Since(began) < 5*time.Second; time.Sleep(25 * time.Millisecond) {
-		if err := server.Get(ctx, "/api/plugin", &plugins); err != nil {
+		if err := server.Get(ctx, "/api/plugin"+at, &plugins); err != nil {
 			return nil, err
 		}
 	}
-	err = server.Get(ctx, "/api/model", &offered)
+	err = server.Get(ctx, "/api/model"+at, &offered)
 	return offered, err
 }

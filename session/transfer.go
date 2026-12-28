@@ -45,7 +45,8 @@ const (
 	// Refused means that the selected context cannot be passed on as asked. The
 	// store is unchanged.
 	Refused TransferOutcome = "refused"
-	// Unsupported means that APK creates no sessions for the surface.
+	// Unsupported means that APK writes no conversation into a new session of the
+	// surface.
 	Unsupported TransferOutcome = "unsupported"
 )
 

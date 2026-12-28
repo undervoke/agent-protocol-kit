@@ -328,6 +328,15 @@ var methods = map[string]func(call, json.RawMessage) (any, error){
 	"model.fromCursor": method(func(_ call, p struct{ Listed json.RawMessage }) (any, error) {
 		return listed(model.FromCursor(p.Listed))
 	}),
+	"model.prepare": method(func(c call, p struct {
+		Surface                 session.Surface
+		Dir                     string
+		Env                     environment
+		Model                   model.Model
+		Provider, Effort, Title string
+	}) (any, error) {
+		return model.Prepare(c, p.Surface, model.Launch{Dir: p.Dir, Env: p.Env.list(), Model: p.Model, Provider: p.Provider, Effort: p.Effort, Title: p.Title})
+	}),
 	"model.compactionStart": method(func(c call, p struct {
 		Surface       session.Surface
 		Dir           string

@@ -1,4 +1,4 @@
-/** Asks which models a harness offers and where it compacts by itself, and converts targets for that threshold. */
+/** Asks which models a harness offers and where it compacts by itself, selects one for a new session, and converts targets for that threshold. */
 import { call, type CallOptions } from "./rpc.js";
 import type { Environment, Surface } from "./session.js";
 import type { Condition, Setting } from "./tool.js";
@@ -61,6 +61,65 @@ export function list(surface: Exclude<Surface, "cursor-sdk">, { dir = process.cw
  */
 export function fromCursor(listed: readonly object[]): Promise<Model[]> {
   return call("model.fromCursor", { listed });
+}
+
+/** A new session that is to start with a model. */
+export interface Launch extends CallOptions {
+  /** Where the session will start, instead of the current directory. */
+  dir?: string;
+  /** Its environment, instead of that of this process. */
+  env?: Environment;
+  /**
+   * The one from `list`, or at least its ID. With `efforts`, an effort that is
+   * not among them is refused, where the harness would start with another effort
+   * or even another model.
+   */
+  model: Pick<Model, "id"> & Partial<Pick<Model, "efforts">>;
+  /**
+   * For Hermes Agent, whose model IDs do not tell it. Without one, Hermes Agent
+   * finds it with its configuration.
+   */
+  provider?: string;
+  /** One of `efforts`, instead of the default. */
+  effort?: string;
+  /**
+   * For OpenCode and Hermes Agent, where `prepare` creates the session. In
+   * Hermes Agent no other session can have it.
+   */
+  title?: string;
+}
+
+/** How to start the session. */
+export interface Prepared {
+  /**
+   * - `ready`: start the harness with `args`.
+   * - `refused`: the harness does not offer the selection, and nothing was created.
+   * - `leftover`: a session without the selection was created, or may have been.
+   *   `session_id` tells which, if it is known.
+   * - `unsupported`: APK cannot select for the surface.
+   */
+  outcome: "ready" | "refused" | "leftover" | "unsupported";
+  /** Why the outcome is not `ready`. */
+  reason?: string;
+  /** The options to start the harness with, after its subcommand if it has one. */
+  args?: string[];
+  /** Set when `prepare` created the session, which `args` then open. */
+  session_id?: string;
+  /** What stays without guarantee. */
+  limits: string[];
+}
+
+/**
+ * Selects the model and the effort that a new session starts with. It starts
+ * neither the harness nor its background process, and changes no setting.
+ * OpenCode and Hermes Agent take no options for both, so there it creates the
+ * session in that process. Throws an error with the code `not_running` when that
+ * process does not run, or takes no requests yet. After any error nothing was
+ * created.
+ */
+export function prepare(surface: Surface, launch: Launch): Promise<Prepared> {
+  const { model: { id, efforts }, dir = process.cwd(), env = process.env, provider, effort, title, signal } = launch;
+  return call("model.prepare", { surface, model: { id, efforts }, dir, env, provider, effort, title }, { signal });
 }
 
 /** One model on the launch described by `list`. */

@@ -11,7 +11,7 @@ identity	current	antigravity-acp	native	""	1.6.1	""
 identity	current	claude-stream-json	native	""	2.1.353	""
 identity	current	pi-rpc	native	""	1.10.0	""
 identity	current	grok-acp	native	""	2.0.25	""
-identity	running	opencode	adapter	""	2.5.1	needs session.OpenCodePresence installed; lists the session that a terminal shows
+identity	running	opencode	adapter	""	2.5.1	needs session.OpenCodePresence installed; lists the session that a terminal shows; opencode mini loads no TUI plugin, so it is not listed
 identity	running	antigravity-cli	native	""	1.6.4	a conversation has no process before its first prompt; an agy that opens one which another has open is not listed, even after the other ends; agy -p is listed too, and so is any other process that has the lock file open; agy --server is not verified
 identity	running	claude-code	native	""	2.1.358	claude -p and --bare are listed too; adds .claude.json to a CLAUDE_CONFIG_DIR that Claude Code never opened
 identity	running	codex-desktop	unsupported	""	""	whether Desktop has a thread open is not visible
@@ -611,6 +611,18 @@ model_catalog	window	antigravity-acp	unsupported	""	""	Antigravity does not tell
 model_catalog	window	claude-stream-json	native	""	2.1.353	for the models that the query names; about ten count_tokens requests each, on the account of the user
 model_catalog	window	pi-rpc	native	""	1.10.0	128000 for a model whose entry has none
 model_catalog	window	grok-acp	unsupported	""	2.0.25	grok models prints only IDs
+model_launch	new_session	opencode	adapter	""	2.5.1	its background service has to run, and creates the session; a model or variant that it does not offer is refused after 5 seconds
+model_launch	new_session	antigravity-cli	native	""	1.6.4	a terminal starts with the default model when Antigravity does not offer the one asked for, and when that one lacks the effort
+model_launch	new_session	claude-code	native	""	2.1.358	lowers or leaves out an effort that the model lacks; CLAUDE_CODE_EFFORT_LEVEL in the env of a settings file wins over the selection, which APK does not check
+model_launch	new_session	codex-desktop	unsupported	""	""	the app takes no options for a new thread
+model_launch	new_session	pi	native	""	1.11.0	takes a model with a similar ID for one that it does not offer, and another effort, which can be higher, for one that the model lacks
+model_launch	new_session	grok-cli	native	""	2.0.25	sends an effort only for a model that supports it, and otherwise tells in the terminal that it does not; not verified with a signed-in account
+model_launch	new_session	hermes	adapter	0.23.2	1.1.0	its gateway has to run, and creates the session; the model is not checked, and tools run with the environment of the gateway
+model_launch	new_session	cursor-sdk	unsupported	""	""	the caller selects the model when it creates the agent
+model_launch	new_session	antigravity-acp	unsupported	""	""	the client selects the model over ACP, once the session exists
+model_launch	new_session	claude-stream-json	native	""	2.1.358	see claude-code
+model_launch	new_session	pi-rpc	native	""	1.11.0	see pi
+model_launch	new_session	grok-acp	unsupported	""	""	grok agent takes --model, but drops --reasoning-effort without a word (2.0.25)
 auto_compaction	launch	opencode	unsupported	""	""	OPENCODE_CONFIG_CONTENT reaches only a server that the launch starts itself; APK does not set it
 auto_compaction	launch	antigravity-cli	native	1.5.15	1.6.1	a shared server that runs already may not take the variable
 auto_compaction	launch	claude-code	native	2.1.221	2.1.353	""

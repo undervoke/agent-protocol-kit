@@ -66,7 +66,7 @@ func admit(ctx context.Context, socket, home string) (in access, err error) {
 		case found.State == "absent" || found.Reason == "profile_mismatch":
 			return in, ErrAbsent
 		case !found.Attachable:
-			return in, fmt.Errorf("the Hermes gateway is %s: %s", found.State, found.Message)
+			return in, fmt.Errorf("%w: %s: %s", ErrNotReady, found.State, found.Message)
 		}
 		at := found.Endpoint
 		// A gateway that is about to restart would otherwise wait for this client.
