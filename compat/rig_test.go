@@ -40,9 +40,13 @@ type rig struct {
 }
 
 func newRig(t *testing.T, m *model, vars ...string) *rig {
-	// Harnesses resolve symlinks, and socket paths have a short limit, which
-	// t.TempDir exceeds on macOS.
-	home, err := os.MkdirTemp("/private/tmp", "apk")
+	// Harnesses resolve symlinks, such as /tmp on macOS, and socket paths have a
+	// short limit, which t.TempDir exceeds there.
+	tmp, err := filepath.EvalSymlinks("/tmp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := os.MkdirTemp(tmp, "apk")
 	if err != nil {
 		t.Fatal(err)
 	}
