@@ -24,11 +24,11 @@ identity	running	claude-stream-json	unsupported	""	""	listed as claude-code, whi
 identity	running	pi-rpc	unsupported	""	""	listed as pi when it loads message.PiReceiver
 identity	running	grok-acp	unsupported	""	""	only the caller knows which process runs the agent
 identity	status	opencode	adapter	""	ci	a subagent counts for the session that started it, and a background shell does not; empty when the background service does not answer or does not know the session, and while another server runs it, as with --standalone; there, a nested subagent, or one that changed before 50 others, is missed and the session can read as idle
-identity	status	antigravity-cli	unsupported	""	""	""
+identity	status	antigravity-cli	native	""	ci	by the index of conversations, which is undocumented and about a second behind; a subagent or background command that still runs after the turn reads as working; empty when the index does not tell; agy --server is not verified
 identity	status	claude-code	native	""	ci	a subagent or background shell that still runs after the turn reads as working; a dialog that is open between turns, such as that of /model, reads as idle, though a message can wait until it closes
 identity	status	codex-desktop	unsupported	""	""	""
 identity	status	pi	unsupported	""	""	""
-identity	status	grok-cli	unsupported	""	""	""
+identity	status	grok-cli	unsupported	""	2.0.25	its files do not tell a wait for approval from work, and its hooks tell when one starts but not when it ends
 identity	status	hermes	native	0.23.2	ci	an approval that waits reads as waiting; a subagent that still runs after the turn reads as idle
 identity	status	cursor-sdk	unsupported	""	""	""
 identity	status	antigravity-acp	unsupported	""	""	""

@@ -167,6 +167,20 @@ func TestAntigravityInteractiveSession(t *testing.T) {
 	r.lists(session.AntigravityCLI, id)
 }
 
+func TestAntigravityStatus(t *testing.T) {
+	r := agyRig(t)
+	r.merge(".gemini/antigravity-cli/settings.json", "request-review", "toolPermission")
+	r.m.script = []reply{{Text: "ready"}, agyTool("touch running; until [ -e go ]; do sleep 0.1; done")}
+	r.terminal("agy", "--no-server", "-i", "OPEN-0")
+	r.reaches(session.AntigravityCLI, session.Idle)
+	r.types("OPEN-1")
+	r.reaches(session.AntigravityCLI, session.Waiting)
+	r.tmux("send-keys", "Enter")
+	r.reaches(session.AntigravityCLI, session.Working)
+	r.write("work/go", "")
+	r.reaches(session.AntigravityCLI, session.Idle)
+}
+
 func TestCodexSession(t *testing.T) {
 	r := codexRig(t)
 	r.m.script = []reply{r.identifyWith(codexTool)}

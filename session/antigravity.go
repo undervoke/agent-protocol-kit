@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // antigravity returns the directory that every conversation of agy is under.
@@ -65,7 +66,43 @@ func runningAntigravity(ctx context.Context, h Host) ([]Process, error) {
 	if err != nil || len(locks) == 0 {
 		return nil, err
 	}
-	return h.holders(ctx, locks...)
+	list, err := h.holders(ctx, locks...)
+	begin(ctx, list)
+	for i, p := range list {
+		// Without the index, the process is still listed.
+		rows, _ := agyIndex(ctx, filepath.Dir(h.antigravity()), agyFamily, p.ID)
+		list[i].Status = agyStatus(rows, p)
+	}
+	return list, err
+}
+
+// agyFamily selects a conversation and its subagents, also nested ones. What a
+// subagent asks is only in its own row.
+const agyFamily = ` WHERE conversation_id IN (WITH RECURSIVE family(id) AS
+	(VALUES (?) UNION SELECT conversation_id FROM conversation_summaries JOIN family ON parent_conversation_id = id) SELECT id FROM family)`
+
+// agyStatus tells what the process does, by the rows of its conversation. A
+// killed agy leaves them as they were. The next one that opens the conversation
+// resets its row a second later, but never those of the subagents.
+func agyStatus(rows []row, p Process) Status {
+	own := slices.IndexFunc(rows, func(r row) bool { return r.text("conversation_id") == p.ID })
+	if own < 0 || rows[own].text("status") == "" {
+		return ""
+	}
+	waits := func(r row) bool { return r.integer("has_waiting_steps") != 0 }
+	left := func(r row) bool {
+		changed, _ := r["last_modified_time"].(time.Time)
+		return changed.Before(p.Started)
+	}
+	switch r := rows[own]; {
+	case r.text("status") == "CASCADE_RUN_STATUS_IDLE" && r.integer("not_fully_idle") == 0 && !waits(r):
+		return Idle
+	case slices.ContainsFunc(rows, func(r row) bool { return waits(r) && !left(r) }):
+		return Waiting
+	case left(r):
+		return ""
+	}
+	return Working
 }
 
 // holders returns the processes that have one of the presence locks open. An agy
