@@ -9,7 +9,8 @@
 ## Compatibility testing
 
 - When adding a protocol, add a test case for each harness.
-- When a case passes, update `verified_version` for that protocol and harness to the version tested.
+- `verified_version` is `ci` in a row of `session/support.tsv` when a case that runs in CI fails once that feature breaks. APK then reports the version in `session/ci_versions.tsv`, which Renovate raises in a pull request that is merged only when all cases pass. Change such a row together with its case.
+- CI runs on Linux without Codex Desktop and the Cursor SDK. For what it does not cover, write the version that was tested into the row.
 
 ## Examples rejected for crossing responsibility boundaries
 

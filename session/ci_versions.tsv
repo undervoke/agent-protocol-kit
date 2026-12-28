@@ -1,0 +1,7 @@
+harness	version	datasource	package
+opencode	2.6.7	npm	@opencode/cli
+antigravity	1.6.4+4620199824064512	custom.antigravity	agy
+claude-code	2.1.358	npm	@anthropic-ai/claude-code
+pi	1.12.0	npm	@earendil-works/pi-coding-agent
+grok	2.0.25	custom.grok	grok
+hermes	1.1.1	git-tags	https://github.com/NousResearch/hermes-agent

@@ -3,12 +3,19 @@ package session
 import (
 	_ "embed"
 	"fmt"
+	"strings"
 
 	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
 //go:embed support.tsv
 var supportTable string
+
+// ciTable has the version of each harness that CI installs. Its versions reach
+// main only when all cases pass with them.
+//
+//go:embed ci_versions.tsv
+var ciTable string
 
 // Capability is one row of support.tsv: whether APK provides a feature of a
 // protocol on a surface, and the versions that is based on.
@@ -34,12 +41,21 @@ func (s Surface) Capabilities(version string) (Capabilities, error) {
 	if s.Harness() == "" {
 		return nil, fmt.Errorf("unknown surface %q", s)
 	}
+	verified := ""
+	for _, r := range host.Rows(ciTable) {
+		if r[0] == s.Harness() {
+			verified, _, _ = strings.Cut(r[1], "+") // without the build
+		}
+	}
 	var list Capabilities
 	for _, r := range host.Rows(supportTable) {
 		if Surface(r[2]) != s {
 			continue
 		}
 		c := Capability{r[0], r[1], r[3], r[4], r[5], r[6]}
+		if c.VerifiedVersion == "ci" {
+			c.VerifiedVersion = verified
+		}
 		if version != "" && c.MinVersion != "" && host.Older(version, c.MinVersion) {
 			c.Support = "unsupported"
 			c.Note = "needs version " + c.MinVersion

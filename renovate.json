@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["custom.regex"],
+  "schedule": ["* 18-23 * * 0"],
+  "prHourlyLimit": 0,
+  "automerge": true,
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "semanticCommits": "enabled",
+  "semanticCommitScope": "compat",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["session/ci_versions.tsv"],
+      "matchStrings": ["(?<depName>[a-z-]+)\\t(?<currentValue>\\d\\S*)\\t(?<datasource>\\S+)\\t(?<packageName>\\S+)"],
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["git-tags"],
+      "extractVersion": "^v(?<version>\\d.*)$"
+    }
+  ],
+  "customDatasources": {
+    "antigravity": {
+      "defaultRegistryUrlTemplate": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
+      "transformTemplates": ["{\"releases\": [{\"version\": $replace($match(url, /antigravity-cli\\/([^\\/]+)\\//).groups[0], \"-\", \"+\", 1)}]}"]
+    },
+    "grok": {
+      "defaultRegistryUrlTemplate": "https://x.ai/cli/unified/latest",
+      "format": "plain"
+    }
+  }
+}
