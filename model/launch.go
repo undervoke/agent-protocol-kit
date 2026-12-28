@@ -105,6 +105,9 @@ func Prepare(ctx context.Context, surface session.Surface, l Launch) (Prepared, 
 	if l.Provider != "" && surface != session.Hermes {
 		return Prepared{}, fmt.Errorf("%s takes no provider apart from the ID of the model", surface)
 	}
+	if l.Effort != "" && l.Model.Efforts != nil && !slices.Contains(l.Model.Efforts, l.Effort) {
+		return refused("%s does not take the effort %s, only %q", l.Model.ID, l.Effort, l.Model.Efforts)
+	}
 	made, err := prepare(ctx, l)
 	if made.Outcome == Ready {
 		made.Limits = append(made.Limits, "the selection can change in the session")
@@ -130,13 +133,11 @@ func created(id string, args []string, limits ...string) (Prepared, error) {
 // what it does with an effort that the model lacks.
 func (l Launch) options(effort, unknown, lacking string) (Prepared, error) {
 	p := Prepared{Outcome: Ready, Args: []string{"--model", l.Model.ID}, Limits: []string{"not checked whether the harness offers the model: " + unknown}}
-	switch {
-	case l.Effort == "":
+	if l.Effort == "" {
 		return p, nil
-	case l.Model.Efforts == nil:
+	}
+	if l.Model.Efforts == nil {
 		p.Limits = append(p.Limits, "not checked whether the model takes the effort: "+lacking)
-	case !slices.Contains(l.Model.Efforts, l.Effort):
-		return refused("%s does not take the effort %s, only %q", l.Model.ID, l.Effort, l.Model.Efforts)
 	}
 	p.Args = append(p.Args, effort, l.Effort)
 	return p, nil
