@@ -124,6 +124,22 @@ func TestPiInteractiveSession(t *testing.T) {
 	r.lists(session.Pi, id)
 }
 
+func TestPiStatus(t *testing.T) {
+	r := piRig(t)
+	r.m.script = []reply{piTool("touch running; until [ -e go ]; do sleep 0.1; done")}
+	r.write(".pi/agent/extensions/apk-receiver.ts", message.PiReceiver)
+	r.write(".pi/agent/extensions/ask.ts", `export default pi => pi.on("tool_call", async (_, ctx) => { await ctx.ui.confirm("Run it?", "") })`)
+	id := session.Identity{Harness: "pi", ID: "6f1f1a52-0000-4000-8000-000000000014"}
+	r.terminal("pi", "--session-id", id.ID)
+	r.reaches(session.Pi, session.Idle)
+	r.send(id, "OPEN-0")
+	r.reaches(session.Pi, session.Waiting)
+	r.tmux("send-keys", "Enter")
+	r.reaches(session.Pi, session.Working)
+	r.write("work/go", "")
+	r.reaches(session.Pi, session.Idle)
+}
+
 func TestOpenCodeSession(t *testing.T) {
 	r := openCodeRig(t)
 	r.m.script = []reply{r.identifyWith(openCodeTool)}

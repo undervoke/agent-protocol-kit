@@ -2,12 +2,17 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"net"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 )
 
 // PiReceivers is where the receiver extension registers each session it
@@ -75,6 +80,7 @@ func runningPi(ctx context.Context, h Host) ([]Process, error) {
 		return nil, err
 	}
 	var list []Process
+	var sockets []string
 	for _, receiver := range receivers {
 		var c Connection
 		c.dial(ctx, receiver.Socket)
@@ -83,8 +89,33 @@ func runningPi(ctx context.Context, h Host) ([]Process, error) {
 		}
 		p := Process{Identity: Identity{ID: receiver.Session}, PID: receiver.PID}
 		if c.State == Connectable && !slices.Contains(list, p) {
-			list = append(list, p)
+			list, sockets = append(list, p), append(sockets, receiver.Socket)
 		}
 	}
+	// At once, because each one that a user suspended takes the whole time limit.
+	var wait sync.WaitGroup
+	for i, socket := range sockets {
+		wait.Go(func() { list[i].Status = piStatus(ctx, socket) })
+	}
+	wait.Wait()
 	return list, nil
+}
+
+// piStatus asks the receiver what its session is doing. It asks with a query for
+// a message, because an earlier receiver takes any other request for a message
+// to deliver. That one answers without a status.
+func piStatus(ctx context.Context, socket string) Status {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	if err != nil {
+		return ""
+	}
+	defer conn.Close()
+	deadline, _ := ctx.Deadline()
+	conn.SetDeadline(deadline)
+	io.WriteString(conn, `{"query":true,"id":""}`+"\n")
+	var answer struct{ Status Status }
+	json.NewDecoder(conn).Decode(&answer)
+	return answer.Status
 }

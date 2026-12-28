@@ -114,7 +114,7 @@ export function claudeCompactor(): Promise<Record<string, string>> {
   return call("message.claudeCompactor", {});
 }
 
-/** Returns the extension that `connect` needs in a Pi session. The caller installs it in Pi's extensions directory. */
+/** Returns the extension that `connect` and `running` need in a Pi session. The caller installs it in Pi's extensions directory. */
 export function piReceiver(): Promise<string> {
   return call("message.piReceiver", {});
 }

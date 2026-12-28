@@ -1,6 +1,7 @@
-// Receives messages for the running Pi session over a private unix socket and
-// registers that socket where session.Connect looks for it. Install it as a Pi
-// extension; Pi offers no route into a session without one.
+// Receives messages for the running Pi session over a private unix socket, tells
+// there what the session is doing, and registers that socket where
+// session.Connect looks for it. Install it as a Pi extension; Pi offers no route
+// into a session without one.
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
@@ -14,10 +15,11 @@ type Request = { id: string; text: string; deliverAs: "steer" | "followUp"; quer
 export default function (pi: ExtensionAPI) {
   // Accepted IDs make a repeated request harmless and answer a later query.
   const accepted = new Set<string>();
+  let asking = false;
   let close = () => {};
 
-  function handle(request: Request) {
-    if (request.query) return { accepted: accepted.has(request.id) };
+  function handle(request: Request, ctx: ExtensionContext) {
+    if (request.query) return { accepted: accepted.has(request.id), status: ctx.isIdle() ? "idle" : asking ? "waiting" : "working" };
     if (!accepted.has(request.id)) {
       // deliverAs applies while a run is active; an idle session starts one.
       pi.sendMessage({ customType: "apk-message", content: request.text, display: true, details: { id: request.id } },
@@ -56,7 +58,7 @@ export default function (pi: ExtensionAPI) {
         try {
           const request: Request = JSON.parse(input.slice(0, end));
           if (request.compact) compact(ctx, reply);
-          else reply(handle(request));
+          else reply(handle(request, ctx));
         } catch (error) {
           reply({ accepted: false, error: error instanceof Error ? error.message : String(error) });
         }
@@ -77,4 +79,6 @@ export default function (pi: ExtensionAPI) {
     });
   });
   pi.on("session_shutdown", () => close());
+  pi.on("ui_prompt_start", () => { asking = true; });
+  pi.on("ui_prompt_end", () => { asking = false; });
 }

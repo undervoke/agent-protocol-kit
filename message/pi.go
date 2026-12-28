@@ -8,7 +8,8 @@ import (
 	"github.com/undervoke/agent-protocol-kit/session"
 )
 
-// PiReceiver is the extension that gives a Pi session a route for messages.
+// PiReceiver is the extension that gives a Pi session a route for messages, and
+// tells Host.Running what the session is doing.
 // The caller installs it in Pi's extensions directory.
 //
 //go:embed pi.ts
