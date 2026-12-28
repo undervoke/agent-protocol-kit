@@ -36,7 +36,7 @@ identity	status	claude-stream-json	unsupported	""	""	""
 identity	status	pi-rpc	unsupported	""	""	""
 identity	status	grok-acp	unsupported	""	""	""
 connection	route	opencode	native	""	2.5.1	sessions of the background service only; --standalone is unsupported because it does not register in opencode/service.json (2.5.1)
-connection	route	antigravity-cli	native	""	1.6.1	a session started with --gemini_dir needs Host.GeminiDir; -p is unsupported because it publishes no AgentAPI address in daemon/cli_*.json (1.6.3)
+connection	route	antigravity-cli	native	""	1.6.1	a session started with --gemini_dir needs Host.GeminiDir; -p is unsupported because it publishes no AgentAPI address in daemon/cli_*.json (1.6.3), and on Linux no session does (1.6.4)
 connection	route	claude-code	native	2.1.224	2.1.353	--bare is unsupported because it does not register an inbox (2.1.353)
 connection	route	codex-desktop	native	""	0.180.0-alpha.5	a stored thread; whether Desktop has it open is not visible
 connection	route	pi	adapter	""	1.10.0	needs message.PiReceiver installed

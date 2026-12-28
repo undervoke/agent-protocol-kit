@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -158,7 +159,11 @@ func TestAntigravityInteractiveSession(t *testing.T) {
 	r := agyRig(t)
 	r.m.script = []reply{{Text: "ready"}, r.identifyWith(agyTool)}
 	id := agyTerminal(r)
-	r.deliver(id, 1)
+	if runtime.GOOS == "linux" {
+		t.Log("nothing is delivered: connection route in support.tsv says why")
+	} else {
+		r.deliver(id, 1)
+	}
 	r.lists(session.AntigravityCLI, id)
 }
 

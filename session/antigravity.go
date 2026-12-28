@@ -57,7 +57,7 @@ func connectAntigravity(ctx context.Context, h Host, c *Connection) {
 		c.set(Connectable, "")
 		return
 	}
-	c.set(Unknown, "the agy process that holds the conversation published no AgentAPI address; -p sessions do not publish one")
+	c.set(Unknown, "the agy process that holds the conversation published no AgentAPI address; -p sessions and those on Linux do not publish one")
 }
 
 func runningAntigravity(ctx context.Context, h Host) ([]Process, error) {
