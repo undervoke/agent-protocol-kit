@@ -63,14 +63,11 @@ func runningOpenCode(ctx context.Context, h Host) ([]Process, error) {
 }
 
 // openCodeService is the background service, as it registered itself.
-type openCodeService struct {
-	opencode.Server
-	Version string
-}
+type openCodeService struct{ opencode.Server }
 
-func (h Host) openCodeService() (service openCodeService, err error) {
-	err = readJSON(filepath.Join(h.dir("XDG_STATE_HOME", ".local/state"), "opencode", "service.json"), &service)
-	return service, err
+func (h Host) openCodeService() (openCodeService, error) {
+	server, err := opencode.Registered(h.dir("XDG_STATE_HOME", ".local/state"))
+	return openCodeService{server}, err
 }
 
 // setStatus sets what each session is doing, where the service tells. A

@@ -236,7 +236,7 @@ func (r *rig) opens(surface session.Surface, start func(made *session.Saved)) {
 			r.t.Errorf("the opened session lacks %s", text)
 		}
 	}
-	if model := requestedModel([]byte(sent)); model == "transferred" {
+	if r.m.asks(0) == "transferred" {
 		r.t.Error("the opened session asks for the model that stands for the unknown one")
 	}
 	// The new session can be the source of the next one.

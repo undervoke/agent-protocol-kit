@@ -7,9 +7,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 )
 
-type Server struct{ URL, Password string }
+type Server struct{ URL, Password, Version string }
+
+// Registered reads the background service that registered itself. state is the
+// state directory of the user, as XDG_STATE_HOME names it.
+func Registered(state string) (server Server, err error) {
+	raw, err := os.ReadFile(filepath.Join(state, "opencode", "service.json"))
+	if err == nil {
+		err = json.Unmarshal(raw, &server)
+	}
+	return server, err
+}
 
 // Do sends one request. The answer can be that the server refused it.
 func (s Server) Do(ctx context.Context, method, path string, body []byte) (*http.Response, error) {

@@ -52,6 +52,15 @@ func (r Roots) Join(root, path string) string {
 	return filepath.Join(base, filepath.FromSlash(path))
 }
 
+// Dir returns the directory an environment variable names, or its default under
+// the home directory.
+func Dir(getenv func(string) string, variable, fallback string) string {
+	if dir := getenv(variable); variable != "" && dir != "" {
+		return dir
+	}
+	return filepath.Join(getenv("HOME"), filepath.FromSlash(fallback))
+}
+
 // Older reports whether version precedes minimum. Only the numeric
 // major.minor.patch counts, so a prerelease such as 0.179.0-alpha.5 passes for
 // its release.

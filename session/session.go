@@ -6,7 +6,6 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/undervoke/agent-protocol-kit/internal/host"
@@ -93,10 +92,7 @@ func (h Host) env(name string) string {
 // dir returns the directory an environment variable names, or its default
 // under the home directory.
 func (h Host) dir(variable, fallback string) string {
-	if dir := h.env(variable); variable != "" && dir != "" {
-		return dir
-	}
-	return filepath.Join(h.env("HOME"), filepath.FromSlash(fallback))
+	return host.Dir(h.env, variable, fallback)
 }
 
 // Current identifies the session that spawned this process. A worker inherits

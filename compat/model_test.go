@@ -39,6 +39,7 @@ type model struct {
 	mu        sync.Mutex
 	script    []reply
 	calls     []string
+	asked     []string // the model that each call asks for
 	arrived   chan int
 	onSummary func(context.Context, []byte)
 }
@@ -69,6 +70,15 @@ func (m *model) call(n int) string {
 	}
 }
 
+// asks returns the model that agent request n asks for.
+func (m *model) asks(n int) string {
+	m.t.Helper()
+	m.call(n)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.asked[n]
+}
+
 // has reports whether model request n carries text.
 func (m *model) has(n int, text string) bool { return strings.Contains(m.call(n), text) }
 
@@ -85,17 +95,20 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 		m.other(w, r)
 		return
 	}
+	_, named, _ := strings.Cut(r.URL.Path, "/models/") // as Gemini does
+	named, _, _ = strings.Cut(named, ":")
+	requested := cmp.Or(requestedModel(body), named, "fake")
 	// Claude validates a set_model with a non-streaming request, which takes a
 	// JSON message rather than the event stream of a turn.
 	if strings.HasSuffix(r.URL.Path, "/messages") && !strings.Contains(string(body), `"stream":true`) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"id":"msg_v","type":"message","role":"assistant","model":%q,"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`, cmp.Or(requestedModel(body), "fake"))
+		fmt.Fprintf(w, `{"id":"msg_v","type":"message","role":"assistant","model":%q,"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`, requested)
 		return
 	}
 	if m.onSummary != nil && summarizes.Match(body) {
 		m.onSummary(r.Context(), body)
 	}
-	next, n := m.next(body)
+	next, n := m.next(body, requested)
 	if next.Args == nil {
 		next.Args = map[string]any{}
 	}
@@ -104,7 +117,7 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 		return
 	}
-	format(w, next, n, cmp.Or(requestedModel(body), "fake"))
+	format(w, next, n, requested)
 }
 
 // requestedModel is the model a request asks for, which the answer names.
@@ -117,7 +130,7 @@ func requestedModel(body []byte) string {
 }
 
 // next returns the reply to a request, and its number among those of the agent.
-func (m *model) next(body []byte) (reply, int) {
+func (m *model) next(body []byte, requested string) (reply, int) {
 	if summarizes.Match(body) {
 		return reply{Text: summary}, -1
 	}
@@ -126,7 +139,7 @@ func (m *model) next(body []byte) (reply, int) {
 	}
 	m.mu.Lock()
 	next, n := reply{Text: "done"}, len(m.calls)
-	m.calls = append(m.calls, string(body))
+	m.calls, m.asked = append(m.calls, string(body)), append(m.asked, requested)
 	if n < len(m.script) {
 		next = m.script[n]
 	}
