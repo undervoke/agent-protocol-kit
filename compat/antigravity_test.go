@@ -14,7 +14,7 @@ import (
 
 func agyRig(t *testing.T) *rig {
 	m := newModel(t)
-	r := newRig(t, m, "GEMINI_API_KEY=fake", "GOOGLE_GEMINI_BASE_URL="+m.URL)
+	r := newRig(t, m, "GEMINI_API_KEY=fake", "GOOGLE_GEMINI_BASE_URL="+m.URL, "AGY_CLI_DISABLE_AUTO_UPDATE=1")
 	r.writeJSON(".gemini/antigravity-cli/cache/onboarding.json", map[string]any{"consumerOnboardingComplete": true, "onboardingComplete": true})
 	r.writeJSON(".gemini/antigravity-cli/settings.json", map[string]any{"colorScheme": "dark", "modelProvider": "gemini", "trustedWorkspaces": []string{r.work}, "toolPermission": "always-proceed"})
 	return r
