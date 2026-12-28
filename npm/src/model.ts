@@ -7,6 +7,11 @@ import type { Condition, Setting } from "./tool.js";
 export interface Model {
   /** What the harness takes as a model: `provider/model` for OpenCode and Pi. */
   id: string;
+  /**
+   * Set on Hermes Agent only, which takes it apart from the ID: several
+   * providers can have a model with the same one.
+   */
+  provider?: string;
   name?: string;
   /**
    * What the harness takes for the window, in tokens, before a setting narrows
@@ -39,7 +44,8 @@ export interface Query extends CallOptions {
   /**
    * The IDs of the models whose window is wanted on Claude Code, which sends
    * about ten requests for each to its provider to tell. The others tell every
-   * window without a request, except Grok Build, which tells none.
+   * window without a request, except Antigravity, Grok Build and Hermes Agent,
+   * which tell none.
    */
   windows?: string[];
 }
@@ -50,6 +56,11 @@ export interface Query extends CallOptions {
  * has them. It runs no hooks of Claude Code, unless `args` has `--settings` of
  * its own. It does run the extensions of Pi and the plugins of OpenCode, which
  * can add models; `--no-extensions` leaves out those of Pi.
+ *
+ * On Hermes Agent it starts nothing and asks the gateway of the home that `env`
+ * names, or throws an error with the code `not_running`. `dir` and `args` do not
+ * count there. `signal` is the only time limit, and the gateway can take ten
+ * seconds when the endpoint of the default model does not answer.
  */
 export function list(surface: Exclude<Surface, "cursor-sdk">, { dir = process.cwd(), env = process.env, args, windows, signal }: Query = {}): Promise<Model[]> {
   return call("model.list", { surface, dir, env, args, windows }, { signal });
@@ -74,10 +85,10 @@ export interface Launch extends CallOptions {
    * not among them is refused, where the harness would start with another effort
    * or even another model.
    */
-  model: Pick<Model, "id"> & Partial<Pick<Model, "efforts">>;
+  model: Pick<Model, "id"> & Partial<Pick<Model, "provider" | "efforts">>;
   /**
-   * For Hermes Agent, whose model IDs do not tell it. Without one, Hermes Agent
-   * finds it with its configuration.
+   * For Hermes Agent, and counts more than that of `model`. Without either,
+   * Hermes Agent finds one with its configuration.
    */
   provider?: string;
   /** One of `efforts`, instead of the default. */
@@ -118,8 +129,9 @@ export interface Prepared {
  * created.
  */
 export function prepare(surface: Surface, launch: Launch): Promise<Prepared> {
-  const { model: { id, efforts }, dir = process.cwd(), env = process.env, provider, effort, title, signal } = launch;
-  return call("model.prepare", { surface, model: { id, efforts }, dir, env, provider, effort, title }, { signal });
+  const { model, dir = process.cwd(), env = process.env, provider, effort, title, signal } = launch;
+  const { id, provider: listed, efforts } = model;
+  return call("model.prepare", { surface, model: { id, provider: listed, efforts }, dir, env, provider, effort, title }, { signal });
 }
 
 /** One model on the launch described by `list`. */

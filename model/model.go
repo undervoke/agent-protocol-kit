@@ -24,8 +24,11 @@ import (
 type Model struct {
 	// ID is what the harness takes as a model: provider/model for OpenCode and
 	// Pi.
-	ID   string `json:"id"`
-	Name string `json:"name,omitempty"`
+	ID string `json:"id"`
+	// Provider is set on Hermes Agent only, which takes it apart from the ID:
+	// several providers can have a model with the same one.
+	Provider string `json:"provider,omitempty"`
+	Name     string `json:"name,omitempty"`
 	// ContextWindow is what the harness takes for the window, in tokens, before
 	// a setting narrows it. Claude Code and Pi also have a number for a model
 	// they do not know. See Query.Windows for Claude Code. OpenCode counts from
@@ -53,8 +56,8 @@ type Query struct {
 	Args []string // its options
 	// Windows are the IDs of the models whose window is wanted on Claude Code,
 	// which sends about ten requests for each to its provider to tell. The
-	// others tell every window without a request, except Grok Build, which tells
-	// none.
+	// others tell every window without a request, except Antigravity, Grok Build
+	// and Hermes Agent, which tell none.
 	Windows []string
 }
 
@@ -71,6 +74,7 @@ var adapters = map[string]adapter{
 	"pi":          {pi, piCompaction, piStarts},
 	"antigravity": {antigravity, antigravityCompaction, nil},
 	"grok":        {grok, grokCompaction, nil},
+	"hermes":      {list: hermesAgent},
 }
 
 // List starts a process of the harness, asks it, and ends it. No session and no
@@ -78,6 +82,11 @@ var adapters = map[string]adapter{
 // has them. It runs no hooks of Claude Code, unless Args has --settings of its
 // own. It does run the extensions of Pi and the plugins of OpenCode, which can
 // add models; --no-extensions leaves out those of Pi.
+//
+// On Hermes Agent it starts nothing and asks the gateway of the home that Env
+// names, or returns ErrNotRunning. Dir and Args do not count there. ctx is the
+// only time limit, and the gateway can take ten seconds when the endpoint of the
+// default model does not answer.
 func List(ctx context.Context, surface session.Surface, q Query) ([]Model, error) {
 	list := adapters[surface.Harness()].list
 	if list == nil {

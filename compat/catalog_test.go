@@ -4,6 +4,7 @@ package compat
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -91,4 +92,28 @@ func TestGrokCatalog(t *testing.T) {
 		t.Fatalf("%+v %v", list, err)
 	}
 	r.sends(`"model":"fake"`, "grok", "-m", list[0].ID, "-p", "hi")
+}
+
+// Both providers have a model with the same ID, so this also fails when the one
+// that List names does not reach the session.
+func TestHermesCatalog(t *testing.T) {
+	r := hermesRig(t)
+	second := newModel(t)
+	r.merge(".hermes/config.yaml", map[string]any{"base_url": second.URL + "/v1", "api_key": "fake",
+		"models": map[string]any{"fake": map[string]any{"reasoning_efforts": []string{"low", "high"}}}}, "providers", "second")
+	list := func() error {
+		_, err := models.List(t.Context(), session.Hermes, models.Query{Env: r.vars})
+		return err
+	}
+	if err := list(); !errors.Is(err, models.ErrNotRunning) {
+		t.Fatalf("without a gateway: %v", err)
+	}
+	r.stream(func([]byte) {}, "hermes", "gateway", "run")
+	r.wait("the gateway", func() bool { return list() == nil })
+	m := r.listed(session.Hermes, "fake", ".hermes/config.yaml")
+	r.m = second
+	r.starts(session.Hermes, models.Launch{Model: m, Effort: "high"}, "fake", `"reasoning_effort":"high"`, func(args []string) {
+		r.terminal("hermes", append([]string{"chat", "--tui"}, args...)...)
+		r.types("OPEN-0")
+	})
 }

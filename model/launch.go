@@ -29,8 +29,8 @@ type Launch struct {
 	// refuses an effort that is not among them, where the harness would start
 	// with another effort or even another model.
 	Model Model
-	// Provider is for Hermes Agent, whose model IDs do not tell it. Without one,
-	// Hermes Agent finds it with its configuration.
+	// Provider is for Hermes Agent, and counts more than that of Model. Without
+	// either, Hermes Agent finds one with its configuration.
 	Provider string
 	Effort   string // one of Model.Efforts, or "" for the default
 	// Title is for OpenCode and Hermes Agent, where Prepare creates the session.
@@ -67,7 +67,7 @@ const (
 )
 
 // ErrNotRunning means that the background process that creates the sessions of
-// the harness does not run, or takes no requests yet. Prepare does not start it.
+// the harness does not run, or takes no requests yet. APK does not start it.
 var ErrNotRunning = errors.New("the background process of the harness is not available")
 
 // launches are by surface, because the ones of a harness can start differently.
@@ -102,6 +102,7 @@ func Prepare(ctx context.Context, surface session.Surface, l Launch) (Prepared, 
 	}
 	// Dropping it could start the model of another provider. Delete when every
 	// surface takes one.
+	l.Provider = cmp.Or(l.Provider, l.Model.Provider)
 	if l.Provider != "" && surface != session.Hermes {
 		return Prepared{}, fmt.Errorf("%s takes no provider apart from the ID of the model", surface)
 	}
@@ -271,16 +272,14 @@ func openCodeSelection(ctx context.Context, server opencode.Server, dir string, 
 }
 
 // hermesLaunch creates the session without a check of the model, because the
-// gateway has no list of all that it takes.
+// gateway takes more than it lists.
 func hermesLaunch(ctx context.Context, l Launch) (Prepared, error) {
 	dir, err := l.dir()
 	if err != nil {
 		return Prepared{}, err
 	}
-	gateway, err := hermes.Dial(ctx, host.Dir(l.getenv, "HERMES_HOME", ".hermes"), Query{Env: l.Env}.environment())
-	if errors.Is(err, hermes.ErrAbsent) || errors.Is(err, hermes.ErrNotReady) {
-		return Prepared{}, fmt.Errorf("%w: %w", ErrNotRunning, err)
-	} else if err != nil {
+	gateway, err := hermesGateway(ctx, l.Env)
+	if err != nil {
 		return Prepared{}, err
 	}
 	defer gateway.Close()
@@ -309,8 +308,11 @@ func hermesLaunch(ctx context.Context, l Launch) (Prepared, error) {
 		return leftover(made.ID, reason)
 	}
 	limits := []string{
-		"Hermes Agent has no catalog to check the selection against",
+		"not checked whether the provider has the model: Hermes Agent takes more than it lists",
 		"tools run with the environment of the gateway, because the terminal passes on its own only to a session that it creates",
+	}
+	if l.Effort != "" && l.Model.Efforts == nil {
+		limits = append(limits, "not checked whether the model takes the effort")
 	}
 	if made.Info.Warning != "" {
 		limits = append(limits, made.Info.Warning)
