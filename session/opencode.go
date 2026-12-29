@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -123,6 +124,7 @@ func (s openCodeService) activeStatus(ctx context.Context, id string) Status {
 
 type openCodeSession struct {
 	ParentID string `json:"parentID"`
+	Location struct{ Directory string }
 	// Time tells when the session last began and ceased to work.
 	Time struct{ Busy, Idle float64 }
 }
@@ -138,6 +140,65 @@ func (s openCodeService) rests(ctx context.Context, id string) bool {
 		return false
 	}
 	return !slices.ContainsFunc(append(subagents, session), func(s openCodeSession) bool { return s.Time.Busy > s.Time.Idle })
+}
+
+// usageOpenCode asks the background service, which knows the limits only while it
+// has the project of the session loaded.
+func usageOpenCode(ctx context.Context, h Host, id string) (r reading, err error) {
+	service, err := h.openCodeService()
+	if err != nil {
+		return r, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var usage struct {
+		Window struct {
+			Measured, Limit, CompactionTrigger int
+			Model                              struct{ ID, ProviderID string }
+		}
+	}
+	if err := service.Get(ctx, "/api/experimental/session/"+id+"/context/usage", &usage); err != nil {
+		return r, err
+	}
+	w := usage.Window
+	r = reading{Used: w.Measured, UsedSource: SourceProvider, Window: w.Limit, CompactsAt: w.CompactionTrigger, StartSource: SourceReported,
+		MeasuredAt: time.Now()}
+	if w.Model.ID != "" {
+		r.Model = w.Model.ProviderID + "/" + w.Model.ID
+	}
+	if r.CompactsAt > 0 {
+		r.AutoCompact = service.autoCompact(ctx, id)
+	}
+	return r, nil
+}
+
+// autoCompact reads the setting for the directory of a session, because the
+// service tells where it would compact also when it does not. It is for a loaded
+// project only: asked about another, the service loads it and starts its MCP
+// servers.
+func (s openCodeService) autoCompact(ctx context.Context, id string) AutoCompact {
+	var session openCodeSession
+	if s.Get(ctx, "/api/session/"+id, &session) != nil {
+		return AutoCompactUnknown
+	}
+	response, err := s.Do(ctx, http.MethodGet, "/api/config?"+url.Values{"location[directory]": {session.Location.Directory}}.Encode(), nil)
+	if err != nil {
+		return AutoCompactUnknown
+	}
+	defer response.Body.Close()
+	var files []struct {
+		Info struct{ Compaction struct{ Auto *bool } }
+	}
+	if response.StatusCode != http.StatusOK || json.NewDecoder(response.Body).Decode(&files) != nil {
+		return AutoCompactUnknown
+	}
+	enabled := true
+	for _, file := range files { // each counts more than the one before it
+		if auto := file.Info.Compaction.Auto; auto != nil {
+			enabled = *auto
+		}
+	}
+	return automatic(enabled)
 }
 
 // connectOpenCode asks the background service that owns every session of this

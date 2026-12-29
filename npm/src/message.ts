@@ -107,14 +107,15 @@ export async function compactIdle(connection: Connection, { env = process.env, s
 }
 
 /**
- * Returns the files of the plugin that `compactIdle` needs in a Claude Code
- * session, by their path in the plugin's directory. The caller installs them.
+ * Returns the files of the plugin that `compactIdle` and `contextUsage` need in
+ * a Claude Code session, by their path in the plugin's directory. The caller
+ * installs them.
  */
 export function claudeCompactor(): Promise<Record<string, string>> {
   return call("message.claudeCompactor", {});
 }
 
-/** Returns the extension that `connect` and `running` need in a Pi session. The caller installs it in Pi's extensions directory. */
+/** Returns the extension that `connect`, `running` and `contextUsage` need in a Pi session. The caller installs it in Pi's extensions directory. */
 export function piReceiver(): Promise<string> {
   return call("message.piReceiver", {});
 }

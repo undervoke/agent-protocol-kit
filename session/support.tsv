@@ -743,3 +743,27 @@ compact_idle	request	antigravity-acp	unsupported	""	""	a worker; see compact_now
 compact_idle	request	claude-stream-json	unsupported	""	""	a worker; see compact_now
 compact_idle	request	pi-rpc	unsupported	""	""	a worker; see compact_now
 compact_idle	request	grok-acp	unsupported	""	""	a worker; see compact_now
+context_usage	used	opencode	native	2.5.1	ci	by an experimental route of the background service, which a --standalone server does not register with; the window is the input limit of the model, and is missing until the service has loaded the project of the session, as after its restart
+context_usage	used	antigravity-cli	native	""	ci	an estimate of agy, from the conversation file, whose format is undocumented; the window of the model is not told
+context_usage	used	claude-code	adapter	2.1.358	ci	needs the current plugin of message.ClaudeCompactor, which writes a change within two seconds; a session without it reads as unsupported; a process that was killed leaves its last usage behind
+context_usage	used	codex-desktop	unsupported	""	""	APK does not read it yet
+context_usage	used	pi	adapter	1.11.0	ci	needs the current message.PiReceiver; an earlier one reads as unsupported
+context_usage	used	grok-cli	native	2.0.25	ci	from the store of the session, which is undocumented; after /compact it is an estimate, which the store does not mark, so the source is empty
+context_usage	used	hermes	native	1.1.0	ci	unknown together with the window while the gateway has no agent loaded, as after a compaction or /model until the next turn
+context_usage	used	cursor-sdk	unsupported	""	""	""
+context_usage	used	antigravity-acp	unsupported	""	""	""
+context_usage	used	claude-stream-json	unsupported	""	""	""
+context_usage	used	pi-rpc	unsupported	""	""	""
+context_usage	used	grok-acp	unsupported	""	""	""
+context_usage	compacts_at	opencode	native	2.5.1	ci	missing until the service has loaded the project of the session
+context_usage	compacts_at	antigravity-cli	native	""	ci	that of the last answer
+context_usage	compacts_at	claude-code	adapter	2.1.358	ci	as used; CLAUDE_AUTOCOMPACT_PCT_OVERRIDE moves the start of the compaction but not what Claude Code tells; missing before the first answer while a model can still get a smaller window
+context_usage	compacts_at	codex-desktop	unsupported	""	""	APK does not read it yet
+context_usage	compacts_at	pi	adapter	1.11.0	ci	as used
+context_usage	compacts_at	grok-cli	adapter	2.0.25	ci	derived from config.toml of GROK_HOME; what an administrator, managed_config.toml or GROK_CONFIG sets is not seen
+context_usage	compacts_at	hermes	adapter	1.1.0	ci	derived from config.yaml as Hermes Agent 1.1.0 does; missing on openai-codex and with another context engine; too high when Hermes reserves output tokens or its summary model has a smaller window
+context_usage	compacts_at	cursor-sdk	unsupported	""	""	""
+context_usage	compacts_at	antigravity-acp	unsupported	""	""	""
+context_usage	compacts_at	claude-stream-json	unsupported	""	""	""
+context_usage	compacts_at	pi-rpc	unsupported	""	""	""
+context_usage	compacts_at	grok-acp	unsupported	""	""	""

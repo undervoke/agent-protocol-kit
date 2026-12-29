@@ -3,8 +3,10 @@ module github.com/undervoke/agent-protocol-kit
 go 1.27.0
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/coder/websocket v1.8.17
 	github.com/klauspost/compress v1.19.2
+	go.yaml.in/yaml/v3 v3.0.6
 	modernc.org/sqlite v1.64.0
 )
 

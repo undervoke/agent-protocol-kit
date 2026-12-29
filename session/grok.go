@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,7 +15,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
+
 	"github.com/undervoke/agent-protocol-kit/internal/jsonrpc"
+	"github.com/undervoke/agent-protocol-kit/internal/wire"
 )
 
 // connectGrok finds nothing to look for: Grok Build documents no route into a
@@ -65,6 +69,53 @@ func startedAt(p Process, start int64) bool {
 	}
 	// ps tells whole seconds, and no time for a process that ended.
 	return time.UnixMicro(start).Sub(p.Started).Abs() < 2*time.Second
+}
+
+// usageGrok reads the store of the session, because Grok Build tells its usage
+// only to the one status line that a user can have.
+func usageGrok(ctx context.Context, h Host, id string) (r reading, err error) {
+	home := h.dir("GROK_HOME", ".grok")
+	path := filepath.Join(home, "agent-host", "sessions", id, "session.sqlite")
+	db, err := openDatabase(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return r, ErrNotFound
+	} else if err != nil {
+		return r, err
+	}
+	defer db.Close()
+	rows, err := query(ctx, db, `SELECT root.value AS root, model.value ->> 'modelId' AS model FROM ItemTable AS manifest
+		JOIN cursorDiskKV AS root ON root.key = 'agentKv:blob:' || (manifest.value ->> 'latestRootBlobIdHex')
+		LEFT JOIN ItemTable AS model ON model.key = 'agentHost:turnModel'
+		WHERE manifest.key = 'agentHost:sessionManifest'`)
+	r = reading{AutoCompact: AutoCompactOn, MeasuredAt: changed(path)} // no setting turns it off
+	if err != nil || len(rows) == 0 {
+		return r, err
+	}
+	root, err := wire.Parse(rows[0].blob("root"))
+	if err != nil {
+		return r, err
+	}
+	count := root.Sub(5)
+	r.Model, r.Used, r.Window = rows[0].text("model"), int(count.Uint(1)), int(count.Uint(2))
+	r.CompactsAt, r.StartSource = r.Window*grokThreshold(home, r.Model)/100, SourceDerived
+	return r, nil
+}
+
+// grokThreshold returns the percentage of the window where Grok Build compacts,
+// or 0 when the settings cannot be read.
+func grokThreshold(home, model string) int {
+	type threshold struct {
+		Percent *int `toml:"auto_compact_threshold_percent"`
+	}
+	var settings struct {
+		Session threshold
+		Model   map[string]threshold
+	}
+	if _, err := toml.DecodeFile(filepath.Join(home, "config.toml"), &settings); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return 0
+	}
+	standard := 85
+	return *cmp.Or(settings.Model[model].Percent, settings.Session.Percent, &standard)
 }
 
 // listGrok asks an agent of Grok Build, whose store has no documented format.

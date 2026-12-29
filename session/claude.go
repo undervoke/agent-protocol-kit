@@ -3,7 +3,9 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -98,4 +100,22 @@ func runningClaude(ctx context.Context, h Host) ([]Process, error) {
 		list = append(list, p)
 	}
 	return list, nil
+}
+
+// usageClaude reads the file in which the plugin in message/claude keeps the
+// usage of its session.
+func usageClaude(_ context.Context, h Host, id string) (reading, error) {
+	path := filepath.Join(h.dir("CLAUDE_CONFIG_DIR", ".claude"), "apk", "usage", id+".json")
+	var kept struct {
+		Model                                   string
+		Used, Window, CompactWindow, CompactsAt int
+		AutoCompact                             bool
+	}
+	if err := readJSON(path, &kept); errors.Is(err, fs.ErrNotExist) {
+		return reading{}, missingAdapter("no session with the current plugin of message.ClaudeCompactor told its usage")
+	} else if err != nil {
+		return reading{}, err
+	}
+	return reading{Model: kept.Model, Used: kept.Used, UsedSource: SourceProvider, Window: kept.Window, CompactWindow: kept.CompactWindow,
+		CompactsAt: kept.CompactsAt, StartSource: SourceReported, AutoCompact: automatic(kept.AutoCompact), MeasuredAt: changed(path)}, nil
 }

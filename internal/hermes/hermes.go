@@ -162,6 +162,25 @@ func (g *Gateway) Listed(ctx context.Context, id string) error {
 	return err
 }
 
+// Usage is what a gateway tells of the context of a session. All of it is 0 or
+// empty while Hermes has no agent loaded for the session: before the first turn,
+// and after a compaction or a change of the model until the next one.
+type Usage struct {
+	Model, Provider string
+	Window          int    `json:"context_length"`
+	Used            int    `json:"context_tokens"`
+	Source          string `json:"context_source"`
+}
+
+// Usage does not take part in the session.
+func (g *Gateway) Usage(ctx context.Context, id string) (usage Usage, err error) {
+	if err := g.Listed(ctx, id); err != nil {
+		return usage, err
+	}
+	err = g.Call(ctx, "session.stats", map[string]string{"session_id": id}, &usage)
+	return usage, err
+}
+
 // Joined is a session as it was when this connection joined it.
 type Joined struct {
 	Subscription string `json:"subscription_id"`

@@ -106,21 +106,63 @@ func runningPi(ctx context.Context, h Host) ([]Process, error) {
 	return list, nil
 }
 
-// piStatus asks the receiver what its session is doing. It asks with a query for
-// a message, because an earlier receiver takes any other request for a message
-// to deliver. That one answers without a status.
+// piStatus asks the receiver what its session is doing. An earlier one answers
+// without a status.
 func piStatus(ctx context.Context, socket string) Status {
+	var answer struct{ Status Status }
+	askPi(ctx, socket, `{"query":true,"id":""}`, &answer)
+	return answer.Status
+}
+
+// askPi puts a question to a receiver. It has to be a query for a message,
+// because an earlier receiver takes any other request for a message to deliver.
+func askPi(ctx context.Context, socket, question string, answer any) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", socket)
 	if err != nil {
-		return ""
+		return err
 	}
 	defer conn.Close()
 	deadline, _ := ctx.Deadline()
 	conn.SetDeadline(deadline)
-	io.WriteString(conn, `{"query":true,"id":""}`+"\n")
-	var answer struct{ Status Status }
-	json.NewDecoder(conn).Decode(&answer)
-	return answer.Status
+	if _, err := io.WriteString(conn, question+"\n"); err != nil {
+		return err
+	}
+	return json.NewDecoder(conn).Decode(answer)
+}
+
+// usagePi asks the receivers that have the session open until one answers.
+func usagePi(ctx context.Context, h Host, id string) (reading, error) {
+	receivers, err := h.piReceivers(id + ".")
+	if err != nil {
+		return reading{}, err
+	}
+	err = missingAdapter("the session is not running or did not load message.PiReceiver")
+	for _, receiver := range receivers {
+		var answer struct {
+			Usage *struct {
+				Model                    string
+				Used, Window, CompactsAt int
+				AutoCompact              bool
+			}
+			Error string
+		}
+		if receiver.Session != id {
+			continue
+		}
+		if err = askPi(ctx, receiver.Socket, `{"query":true,"id":"","usage":true}`, &answer); err != nil {
+			continue
+		}
+		switch u := answer.Usage; {
+		case u != nil:
+			return reading{Model: u.Model, Used: u.Used, UsedSource: SourceProvider, Window: u.Window, CompactsAt: u.CompactsAt, StartSource: SourceReported,
+				AutoCompact: automatic(u.AutoCompact), MeasuredAt: time.Now()}, nil
+		case answer.Error != "":
+			err = errors.New(answer.Error)
+		default:
+			err = missingAdapter("the installed receiver extension predates context usage; install the current message.PiReceiver")
+		}
+	}
+	return reading{}, err
 }

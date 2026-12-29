@@ -3,6 +3,8 @@ package session
 import (
 	"cmp"
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/undervoke/agent-protocol-kit/internal/wire"
 )
 
 // antigravity returns the directory that every conversation of agy is under.
@@ -126,4 +130,38 @@ func (h Host) holders(ctx context.Context, locks ...string) ([]Process, error) {
 		}
 	}
 	return list, nil
+}
+
+// usageAntigravity reads the last answer of the model, which agy stores with its
+// own count of the context and with where it compacts.
+func usageAntigravity(ctx context.Context, h Host, id string) (r reading, err error) {
+	path := filepath.Join(h.antigravity(), "conversations", id+".db")
+	db, err := openDatabase(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return r, ErrNotFound
+	} else if err != nil {
+		return r, err
+	}
+	defer db.Close()
+	r = reading{UsedSource: SourceEstimate, StartSource: SourceReported, MeasuredAt: changed(path)}
+	last, err := query(ctx, db, "SELECT data FROM gen_metadata ORDER BY idx DESC LIMIT 1")
+	if err != nil || len(last) == 0 {
+		return r, err
+	}
+	answer, err := wire.Parse(last[0].blob("data"))
+	if err != nil {
+		return r, err
+	}
+	request := answer.Sub(1, 9)
+	count := request.Sub(10)
+	r.Model, r.CompactsAt = answer.Sub(3).String(28), int(count.Uint(4))
+	if r.CompactsAt > 0 {
+		r.AutoCompact = AutoCompactOn // no setting turns it off
+	}
+	// The request names the compaction that its context begins with.
+	later, err := query(ctx, db, "SELECT idx FROM steps WHERE step_type = ? AND idx > ? LIMIT 1", agyCheckpoint, int64(request.Uint(1)))
+	if len(later) == 0 {
+		r.Used = int(count.Uint(1))
+	}
+	return r, err
 }

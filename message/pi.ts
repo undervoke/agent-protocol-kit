@@ -1,5 +1,6 @@
 // Receives messages for the running Pi session over a private unix socket, tells
-// there what the session is doing, and registers that socket where
+// there what the session is doing and how full its context is, and registers
+// that socket where
 // session.Connect looks for it. Install it as a Pi extension; Pi offers no route
 // into a session without one.
 import { createHash } from "node:crypto";
@@ -7,10 +8,10 @@ import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } 
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getAgentDir, VERSION } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, SettingsManager, VERSION } from "@earendil-works/pi-coding-agent";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-type Request = { id: string; text: string; deliverAs: "steer" | "followUp"; query?: boolean; compact?: boolean };
+type Request = { id: string; text: string; deliverAs: "steer" | "followUp"; query?: boolean; usage?: boolean; compact?: boolean };
 
 export default function (pi: ExtensionAPI) {
   // Accepted IDs make a repeated request harmless and answer a later query.
@@ -19,6 +20,7 @@ export default function (pi: ExtensionAPI) {
   let close = () => {};
 
   function handle(request: Request, ctx: ExtensionContext) {
+    if (request.query && request.usage) return { usage: usage(ctx) };
     if (request.query) return { accepted: accepted.has(request.id), status: ctx.isIdle() ? "idle" : asking ? "waiting" : "working" };
     if (!accepted.has(request.id)) {
       // deliverAs applies while a run is active; an idle session starts one.
@@ -27,6 +29,20 @@ export default function (pi: ExtensionAPI) {
       accepted.add(request.id);
     }
     return { accepted: true };
+  }
+
+  function usage(ctx: ExtensionContext) {
+    const { model, sessionManager } = ctx;
+    const { tokens, contextWindow: window } = ctx.getContextUsage() ?? {};
+    if (!model || !window) return {};
+    const { enabled, reserveTokens } = SettingsManager.inMemory(pi.getSettings()).getCompactionSettings(model);
+    // Before the first answer, Pi counts the messages alone.
+    const answered = sessionManager.getBranch().some(entry =>
+      entry.type === "message" && entry.message.role === "assistant" && entry.message.usage.totalTokens > 0);
+    return {
+      model: `${model.provider}/${model.id}`, used: answered ? tokens : null, window,
+      compactsAt: window - reserveTokens, autoCompact: enabled,
+    };
   }
 
   function compact(ctx: ExtensionContext, reply: (answer: object) => void) {

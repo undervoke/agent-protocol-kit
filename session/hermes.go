@@ -5,7 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/undervoke/agent-protocol-kit/internal/hermes"
 )
@@ -45,6 +48,92 @@ func runningHermes(ctx context.Context, h Host) ([]Process, error) {
 		list = append(list, Process{Identity: Identity{ID: s.ID}, PID: gateway.PID, Status: hermesStatus[s.Status]})
 	}
 	return list, err
+}
+
+// usageHermes asks the gateway for the count. Where Hermes compacts it tells only
+// as text in the language of the user, so that comes from the settings.
+func usageHermes(ctx context.Context, h Host, id string) (r reading, err error) {
+	home := h.dir("HERMES_HOME", ".hermes")
+	gateway, err := hermes.Dial(ctx, home, []string{"HOME=" + h.env("HOME")})
+	if err != nil {
+		return r, err
+	}
+	defer gateway.Close()
+	usage, err := gateway.Usage(ctx, id)
+	if err != nil {
+		return r, err
+	}
+	r = reading{Model: usage.Model, Used: usage.Used, UsedSource: SourceProvider, Window: usage.Window, MeasuredAt: time.Now()}
+	if usage.Source == "local_estimate" {
+		r.UsedSource = SourceEstimate
+	}
+	settings := hermesSettings{}
+	settings.Compression.Enabled, settings.Compression.Threshold = true, 0.5
+	raw, err := os.ReadFile(filepath.Join(home, "config.yaml"))
+	if err == nil {
+		err = yaml.Unmarshal(raw, &settings)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return r, nil // the count holds without the settings
+	}
+	r.AutoCompact, r.CompactsAt, r.StartSource = automatic(settings.Compression.Enabled), settings.start(usage), SourceDerived
+	return r, nil
+}
+
+type hermesSettings struct {
+	Compression struct {
+		Enabled   bool
+		Threshold float64            // of the window
+		Most      int                `yaml:"threshold_tokens"`
+		Models    map[string]float64 `yaml:"model_thresholds"`
+	}
+	Context struct{ Engine string }
+}
+
+// start follows ContextCompressor of Hermes Agent 1.1.0. It is 0 where more than
+// the settings decides: another engine, and the models of a Codex subscription,
+// for some of which Hermes raises the threshold.
+func (s hermesSettings) start(u hermes.Usage) int {
+	engine := strings.ToLower(s.Context.Engine)
+	if u.Window == 0 || u.Provider == "openai-codex" || engine != "" && engine != "default" && engine != "compressor" {
+		return 0
+	}
+	threshold := s.threshold(u)
+	if u.Window < 512000 {
+		threshold = max(threshold, 0.75)
+	}
+	wanted, highest := int(float64(u.Window)*threshold), int(float64(u.Window)*0.85)
+	start := wanted
+	if wanted < 64000 {
+		start = max(wanted, min(64000, highest))
+	}
+	if start >= u.Window {
+		start = highest
+	}
+	if s.Compression.Most > 0 {
+		start = min(start, s.Compression.Most)
+	}
+	return start
+}
+
+// threshold returns the one of the longest key that is part of the name of the
+// model. A key can begin with the provider that it is for, which then counts
+// more than the same one without.
+func (s hermesSettings) threshold(u hermes.Usage) float64 {
+	threshold, longest := s.Compression.Threshold, -1
+	for key, value := range s.Compression.Models {
+		rank := 2 * len(key)
+		if provider, part, scoped := strings.Cut(key, ":"); scoped {
+			if !strings.EqualFold(strings.TrimSpace(provider), u.Provider) {
+				continue
+			}
+			key, rank = part, 2*len(part)+1
+		}
+		if strings.Contains(u.Model, key) && rank > longest {
+			threshold, longest = value, rank
+		}
+	}
+	return threshold
 }
 
 // hermesSessions leaves out what no picker of Hermes shows, such as the runs of

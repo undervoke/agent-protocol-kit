@@ -1,6 +1,7 @@
 // Compacts the running Claude Code session when message.CompactIdle asks for it
-// with a file. A request through the inbox would reach the model wherever this
-// plugin does not run.
+// with a file, and keeps the usage of its context in a file for
+// session.Host.ContextUsage. A request through the inbox would reach the model
+// wherever this plugin does not run.
 import type { EngineInterface, Register } from 'claude-code'
 
 type Answer = { outcome: string; reason: string }
@@ -44,9 +45,12 @@ async function take($: EngineInterface, session: string, id: string, path: strin
   await settle($, session, id)
 }
 
+async function root($: EngineInterface) {
+  return `${(await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`}/apk`
+}
+
 async function look($: EngineInterface) {
-  const root = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`
-  const directory = `${root}/apk/compact`
+  const directory = `${await root($)}/compact`
   const session = await $.session.id()
   for (const { name } of await $.fs.list(directory).catch(() => [])) {
     if (!name.startsWith(`${session}.`) || !name.endsWith('.json')) continue
@@ -55,9 +59,43 @@ async function look($: EngineInterface) {
   }
 }
 
+// measure estimates nothing at the provider. Only after the first answer does
+// Claude Code know whether a model gets a smaller window than its own.
+async function measure($: EngineInterface) {
+  const { context } = await $.session.usage({ breakdown: 'summary' })
+  const { tokens: used, window, breakdown } = context
+  if (!breakdown) return
+  const settled = used !== undefined || breakdown.autocompactSource !== 'model-default'
+  return {
+    model: await $.session.model(), used, window, autoCompact: breakdown.isAutoCompactEnabled,
+    ...(settled && { compactWindow: breakdown.rawMaxTokens, compactsAt: breakdown.autoCompactThreshold }),
+  }
+}
+
+// keep writes the file when something changed. Another process with the session
+// open can end and remove it, so its absence counts as a change.
+async function keep($: EngineInterface) {
+  const session = await $.session.id()
+  const usage = await measure($)
+  // /clear or /resume can have put another conversation in this process.
+  if (!usage || (await $.session.id()) !== session) return
+  const path = `${await root($)}/usage/${session}.json`
+  const text = JSON.stringify(usage)
+  if ((await $.fs.read(path).catch(() => '')) === text) return
+  await $.fs.write(`${path}.new`, text)
+  await $.fs.rename(`${path}.new`, path)
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    if (e.isInteractive) $.clock.every(500, () => look($))
+    if (e.isInteractive) {
+      $.clock.every(500, () => look($))
+      $.clock.every(2000, () => keep($).catch(error => $.ui.log(`agent-protocol-kit: usage: ${error}`, { to: 'debug' })))
+    }
+    return next(e)
+  })
+  on('session.end', async ($, e, next) => {
+    await $.fs.remove(`${await root($)}/usage/${e.sessionId}.json`).catch(() => {})
     return next(e)
   })
 }

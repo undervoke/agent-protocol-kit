@@ -98,6 +98,48 @@ export function connect({ harness, session_id }: Identity, { env = process.env, 
   return call("session.connect", { env, identity: { harness, session_id } }, { signal });
 }
 
+/** How full the context of a session is, as its harness counts it. What the harness does not tell is missing, never 0. */
+export interface ContextUsage {
+  surface: Surface;
+  /** `unsupported` also for a session without the current adapter, which `reason` names. */
+  outcome: "read" | "unsupported";
+  reason?: string;
+  /** The one that the numbers belong to, by the name its harness has for it. */
+  model?: string;
+  /**
+   * The tokens in the context. Missing before the first answer of the model, and after a compaction
+   * until the next one unless the harness then has an estimate.
+   */
+  used?: number;
+  /**
+   * `provider` is the count of the last answer, which the harness can have extended by an estimate
+   * of what came after it, and `estimate` its own. Missing when the harness does not tell which.
+   */
+  used_source?: "provider" | "estimate";
+  /** The context window of the model. */
+  window?: number;
+  /**
+   * What the harness measures against instead of `window` when it is to compact earlier. Where it is
+   * set, it is the full mark of the harness's own meter.
+   */
+  compact_window?: number;
+  /** The number of tokens where the harness starts to compact by itself. */
+  compacts_at?: number;
+  /** `derived` is worked out from the settings of the harness, whose rules can have more to them. */
+  compacts_at_source?: "reported" | "derived";
+  auto_compact?: "on" | "off" | "unknown";
+  /** When the session answered, or last wrote what this was read from. */
+  measured_at?: string;
+}
+
+/**
+ * Tells how full the context of an interactive session is. It is cheap enough to poll: it starts no
+ * process, calls no model and changes nothing. Whether the session is open, only `running` tells.
+ */
+export function contextUsage({ harness, session_id }: Identity, { env = process.env, signal }: HostOptions = {}): Promise<ContextUsage> {
+  return call("session.contextUsage", { env, identity: { harness, session_id } }, { signal });
+}
+
 /** Reports what a surface supports. Without a version of the harness, no version is checked. */
 export function capabilities(surface: Surface, version?: string): Promise<Capability[]> {
   return call("session.capabilities", { surface, version });

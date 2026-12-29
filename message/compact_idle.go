@@ -253,9 +253,10 @@ func claudeCompacted(line []byte, id string, got *IdleCompacted) bool {
 //go:embed claude/.claude-plugin/plugin.json claude/hooks/hooks.json claude/hooks/register.ts
 var claudePlugin embed.FS
 
-// ClaudeCompactor returns the files of the plugin that CompactIdle needs in a
-// Claude Code session, by their path in the plugin's directory. The caller
-// installs them as Claude Code installs any plugin.
+// ClaudeCompactor returns the files of the plugin that CompactIdle and
+// session.Host.ContextUsage need in a Claude Code session, by their path in the
+// plugin's directory. The caller installs them as Claude Code installs any
+// plugin.
 func ClaudeCompactor() map[string]string {
 	files := map[string]string{}
 	fs.WalkDir(claudePlugin, "claude", func(path string, entry fs.DirEntry, _ error) error {
