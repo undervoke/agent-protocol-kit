@@ -1,6 +1,7 @@
 // Package tool names built-in, MCP and shell tools the same way on every
 // harness, and converts what a caller wants hidden, shown, allowed, asked
-// about or denied into the settings, launch options and hook rules of one.
+// about or denied, or whether subagents are on, into the settings, launch
+// options and hook rules of one.
 package tool
 
 import (

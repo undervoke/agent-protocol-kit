@@ -47,11 +47,18 @@ func hermesTool(command string) reply {
 	return reply{Tool: "terminal", Args: map[string]any{"command": command}}
 }
 
-// startHermes opens a session in a terminal and returns it.
-func startHermes(r *rig, options ...string) (id session.Identity) {
+// startGateway runs one that ends with the case. Hermes Agent would otherwise
+// start its own, which stays.
+func (r *rig) startGateway() {
 	r.t.Helper()
 	r.stream(func([]byte) {}, "hermes", "gateway", "run")
 	r.wait("the gateway", func() bool { return r.exists(".hermes/gateway.sock") })
+}
+
+// startHermes opens a session in a terminal and returns it.
+func startHermes(r *rig, options ...string) (id session.Identity) {
+	r.t.Helper()
+	r.startGateway()
 	r.terminal("hermes", options...)
 	r.pane = r.running[0].Process.Pid // which Running reports
 	r.wait("the session of the terminal", func() bool {

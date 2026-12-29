@@ -32,12 +32,18 @@ func (r *rig) listed(surface session.Surface, prefix, settings string) models.Mo
 	return list[i]
 }
 
-// sends checks what the first request of a one-shot turn carries.
-func (r *rig) sends(want, name string, args ...string) {
+// once runs a one-shot turn.
+func (r *rig) once(name string, args ...string) {
 	r.t.Helper()
 	if out, err := r.command(name, args...).CombinedOutput(); err != nil {
 		r.t.Fatalf("%s %v: %v %s", name, args, err, out)
 	}
+}
+
+// sends checks what the first request of a one-shot turn carries.
+func (r *rig) sends(want, name string, args ...string) {
+	r.t.Helper()
+	r.once(name, args...)
 	if !r.m.has(0, want) {
 		r.t.Errorf("%s %v did not send %s", name, args, want)
 	}

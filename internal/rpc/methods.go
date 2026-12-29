@@ -289,6 +289,13 @@ var methods = map[string]func(call, json.RawMessage) (any, error){
 	}) (any, error) {
 		return tool.ReadToggle(p.Surface, p.Scope, p.Entry)
 	}),
+	"tool.switchSubagents": method(func(_ call, p struct {
+		Surface session.Surface
+		State   tool.State
+		Launch  bool
+	}) (any, error) {
+		return tool.SwitchSubagents(p.Surface, p.State, p.Launch)
+	}),
 	"tool.permit": method(func(_ call, p struct {
 		Surface session.Surface
 		Rules   []tool.Rule

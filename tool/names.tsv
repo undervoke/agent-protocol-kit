@@ -8,6 +8,7 @@ glob	claude-code	Glob	Glob
 web_search	claude-code	WebSearch	WebSearch
 web_fetch	claude-code	WebFetch	WebFetch
 subagent	claude-code	Agent	Agent
+workflow	claude-code	Workflow	Workflow
 read	opencode	read	read
 write	opencode	write	edit
 edit	opencode	edit	edit
@@ -37,6 +38,8 @@ shell	antigravity	run_command	command
 web_search	antigravity	search_web	""
 web_fetch	antigravity	read_url_content	read_url
 subagent	antigravity	invoke_subagent	""
+subagent	antigravity	swarm	""
+workflow	antigravity	run_workflow	""
 read	cursor	Read	read
 write	cursor	Write	edit
 edit	cursor	Write	edit

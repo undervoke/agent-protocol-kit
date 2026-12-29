@@ -461,7 +461,7 @@ tool_exposure	builtin	claude-code	native	""	2.1.353	""
 tool_exposure	builtin	codex-desktop	native	""	0.180.0-alpha.5.1	web_search, shell and subagent only
 tool_exposure	builtin	pi	native	""	1.10.0	""
 tool_exposure	builtin	grok-cli	native	""	2.0.25	web_search, web_fetch and subagent only
-tool_exposure	builtin	hermes	native	""	1.1.0	subagent only
+tool_exposure	builtin	hermes	native	""	ci	subagent only
 tool_exposure	builtin	cursor-sdk	native	""	""	""
 tool_exposure	builtin	antigravity-acp	unsupported	""	""	rules refuse a call but the tool stays visible
 tool_exposure	builtin	claude-stream-json	native	""	2.1.353	""
@@ -539,6 +539,42 @@ mcp_server	switch	antigravity-acp	unsupported	""	""	a worker has no app to do it
 mcp_server	switch	claude-stream-json	unsupported	""	""	a worker has no app to do it in
 mcp_server	switch	pi-rpc	unsupported	""	""	a worker has no app to do it in; Pi CLI changes the same entry
 mcp_server	switch	grok-acp	unsupported	""	""	a worker has no app to do it in; Grok Build CLI changes the same entry
+subagents	disable	opencode	native	""	ci	""
+subagents	disable	antigravity-cli	adapter	""	1.6.5	a hook refuses the calls but the tools stay visible
+subagents	disable	claude-code	native	""	2.1.358	a skill with context: fork still runs in an agent of its own
+subagents	disable	codex-desktop	native	""	0.180.0-alpha.5.1	checked with the bundled CLI, not Codex Desktop
+subagents	disable	pi	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagents	disable	grok-cli	native	""	2.0.25	a program given to Execute still starts agents
+subagents	disable	hermes	native	""	ci	""
+subagents	disable	cursor-sdk	native	""	""	local agents only; documented
+subagents	disable	antigravity-acp	adapter	""	ci	a hook refuses the calls but the tools stay visible
+subagents	disable	claude-stream-json	native	""	ci	a skill with context: fork still runs in an agent of its own
+subagents	disable	pi-rpc	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagents	disable	grok-acp	native	""	ci	a program given to Execute still starts agents
+subagents	enable	opencode	native	""	ci	a policy that denies them counts more
+subagents	enable	antigravity-cli	native	""	1.6.5	only by removing what turned them off
+subagents	enable	claude-code	native	""	2.1.358	only by removing what turned them off
+subagents	enable	codex-desktop	native	""	0.180.0-alpha.5.1	checked with the bundled CLI, not Codex Desktop
+subagents	enable	pi	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagents	enable	grok-cli	native	""	2.0.25	""
+subagents	enable	hermes	native	""	ci	only by removing what turned them off
+subagents	enable	cursor-sdk	native	""	""	only by removing what turned them off
+subagents	enable	antigravity-acp	native	""	1.6.5	only by removing what turned them off
+subagents	enable	claude-stream-json	native	""	ci	only by removing what turned them off
+subagents	enable	pi-rpc	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagents	enable	grok-acp	native	""	ci	""
+subagents	launch	opencode	unsupported	""	""	only as a setting that stays
+subagents	launch	antigravity-cli	unsupported	""	""	only as a hook that stays
+subagents	launch	claude-code	native	""	2.1.358	disable only
+subagents	launch	codex-desktop	unsupported	""	""	only as a setting that stays
+subagents	launch	pi	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagents	launch	grok-cli	native	""	2.0.25	""
+subagents	launch	hermes	unsupported	""	""	only as a setting that stays
+subagents	launch	cursor-sdk	native	""	""	the options object counts for one agent; documented
+subagents	launch	antigravity-acp	unsupported	""	""	only as a hook that stays
+subagents	launch	claude-stream-json	native	""	ci	disable only
+subagents	launch	pi-rpc	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagents	launch	grok-acp	native	""	ci	""
 tool_permission	allow	opencode	native	""	2.5.1	""
 tool_permission	allow	antigravity-cli	native	""	1.6.1	""
 tool_permission	allow	claude-code	native	""	2.1.353	""

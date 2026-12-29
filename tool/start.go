@@ -9,8 +9,8 @@ import (
 	"github.com/undervoke/agent-protocol-kit/session"
 )
 
-// State is what the entry of an MCP server says about whether it is on. Only
-// Enabled and Disabled can be requested.
+// State is whether an MCP server or subagents are on, or what the entry of a
+// server says about it. Only Enabled and Disabled can be requested.
 type State string
 
 const (
@@ -23,6 +23,15 @@ const (
 	// Invalid means that the entry is missing or no object, or its key no boolean.
 	Invalid State = "invalid"
 )
+
+// requestable refuses another value, such as "disable", which would otherwise
+// enable. Delete when State is no longer a string.
+func (s State) requestable(of string) error {
+	if s != Enabled && s != Disabled {
+		return fmt.Errorf("%s: %q is neither enabled nor disabled", of, s)
+	}
+	return nil
+}
 
 // ServerPlan is what a plan guarantees about a server as a whole.
 type ServerPlan struct {
@@ -131,10 +140,8 @@ func registeredStates(start map[string]State, servers []Server) (map[string]Stat
 	states := map[string]State{}
 	for _, server := range slices.Sorted(maps.Keys(start)) {
 		as, state := registered(servers, server), start[server]
-		// Another value, such as "disable", would otherwise enable the server.
-		// Delete when State is no longer a string.
-		if state != Enabled && state != Disabled {
-			return nil, fmt.Errorf("%s: %q is neither enabled nor disabled", server, state)
+		if err := state.requestable(server); err != nil {
+			return nil, err
 		}
 		// Two names of one server share its key, so the plan would promise what
 		// it then overwrites. Delete when start takes only registered names.

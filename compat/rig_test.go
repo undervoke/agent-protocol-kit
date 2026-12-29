@@ -82,7 +82,7 @@ func (r *rig) writeJSON(name string, value any) {
 	r.write(name, string(content))
 }
 
-// toml adds one dotted key, whose JSON value is TOML too.
+// toml sets one dotted key, whose JSON value is TOML too.
 func (r *rig) toml(name string, value any, key ...string) {
 	content, _ := os.ReadFile(filepath.Join(r.home, name))
 	for i, part := range key {
@@ -90,7 +90,9 @@ func (r *rig) toml(name string, value any, key ...string) {
 		key[i] = string(quoted)
 	}
 	encoded, _ := json.Marshal(value)
-	r.write(name, string(content)+strings.Join(key, ".")+" = "+string(encoded)+"\n")
+	head := strings.Join(key, ".") + " = "
+	lines := slices.DeleteFunc(strings.SplitAfter(string(content), "\n"), func(line string) bool { return strings.HasPrefix(line, head) })
+	r.write(name, strings.Join(lines, "")+head+string(encoded)+"\n")
 }
 
 func (r *rig) exists(name string) bool {

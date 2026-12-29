@@ -1,4 +1,4 @@
-/** Names tools the same way on every harness, and converts what to hide, show, allow, ask about or deny. */
+/** Names tools the same way on every harness, and converts what to hide, show, allow, ask about or deny, and whether subagents are on. */
 import { call } from "./rpc.js";
 import type { Surface } from "./session.js";
 import type { Roots, Scope } from "./skill.js";
@@ -128,6 +128,32 @@ export interface Switch {
   note?: string;
 }
 
+/** How a surface can turn subagents on or off. */
+export interface SubagentPlan {
+  settings?: Setting[];
+  /**
+   * What a plan for the other state added to lists. Take it out of them before
+   * `settings` are added: some harnesses turn subagents on in no other way.
+   */
+  remove?: Setting[];
+  /** Options to launch with. */
+  args?: string[];
+  /** Variables to launch with. */
+  env?: Record<string, string>;
+  /** As in `Plan`. */
+  guard?: GuardRule[];
+  /** What makes the harness honor the request. Missing means nothing does, and `limits` tells why. */
+  mechanism?: string;
+  /** The model discovers no tool that starts agents. */
+  hidden: boolean;
+  /** A call to one is refused. */
+  blocked: boolean;
+  /** Conditions the caller has to meet. */
+  needs?: string[];
+  /** What stays without guarantee. */
+  limits?: string[];
+}
+
 /** What the entry of a server says. It is what is saved, not whether the server runs. */
 export interface Toggle {
   /**
@@ -236,6 +262,16 @@ export function configure(surface: Surface, exposure: Exposure, start: Record<st
 /** Reads the entry of one server, as parsed from the file of a scope that `resolve` locates. */
 export function readToggle(surface: Surface, scope: Scope, entry: unknown): Promise<Toggle> {
   return call("tool.readToggle", { surface, scope, entry });
+}
+
+/**
+ * Plans whether the model can start other agents, for one launch or with what
+ * stays until it is changed. A launch that cannot override what stays gets a
+ * plan without a `mechanism`. The options object of the Cursor SDK always counts
+ * for one agent.
+ */
+export function switchSubagents(surface: Surface, state: "enabled" | "disabled", options: { launch?: boolean } = {}): Promise<SubagentPlan> {
+  return call("tool.switchSubagents", { surface, state, launch: options.launch });
 }
 
 export function permit(surface: Surface, rules: Rule[], servers?: Server[]): Promise<Plan> {

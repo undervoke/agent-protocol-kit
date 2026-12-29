@@ -26,15 +26,11 @@ func (r *rig) apply(surface session.Surface, plan tool.Plan, err error) []string
 	report, _ := json.Marshal(plan)
 	r.t.Logf("plan: %s", report)
 	for _, s := range plan.Settings {
-		path, err := tool.Resolve(surface, "user", s.File, "apk-compat", host.Roots{Home: r.home, Project: r.work})
-		if err != nil {
-			r.t.Fatal(err)
-		}
-		name, _ := filepath.Rel(r.home, path)
+		name := r.file(surface, s)
 		switch {
 		case s.File == "rules":
 			r.write(name, s.Value.(string))
-		case strings.HasSuffix(path, ".toml"):
+		case strings.HasSuffix(name, ".toml"):
 			r.toml(name, s.Value, s.Key...)
 		default:
 			r.merge(name, s.Value, s.Key...)
@@ -44,6 +40,17 @@ func (r *rig) apply(surface session.Surface, plan tool.Plan, err error) []string
 		r.guard(surface, plan.Guard)
 	}
 	return plan.Args
+}
+
+// file returns where the home has a setting of the user.
+func (r *rig) file(surface session.Surface, s tool.Setting) string {
+	r.t.Helper()
+	path, err := tool.Resolve(surface, "user", s.File, "apk-compat", host.Roots{Home: r.home, Project: r.work})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	name, _ := filepath.Rel(r.home, path)
+	return name
 }
 
 func (r *rig) guard(surface session.Surface, rules []tool.Rule) {
