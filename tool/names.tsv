@@ -22,7 +22,8 @@ edit	codex	apply_patch	""
 shell	codex	Bash	features.shell_tool
 shell	codex	exec_command	features.shell_tool
 web_search	codex	web_search	web_search
-subagent	codex	spawn_agent	features.multi_agent
+subagent	codex	spawn_agent	agents.enabled
+subagent	codex	collaborationspawn_agent	agents.enabled
 read	pi	read	read
 write	pi	write	write
 edit	pi	edit	edit
@@ -62,4 +63,4 @@ grep	hermes	search_files	""
 glob	hermes	search_files	""
 web_search	hermes	web_search	""
 web_fetch	hermes	web_extract	""
-subagent	hermes	delegate_task	""
+subagent	hermes	delegate_task	delegation

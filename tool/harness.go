@@ -140,6 +140,10 @@ func (p *planner) codex(r Rule) Result {
 		return Result{}
 	case r.Builtin == "web_search":
 		p.set("settings", "disabled", setting)
+	case r.Builtin == "subagent":
+		p.set("settings", false, strings.Split(setting, ".")...)
+		// Where the user turned this on, it wins over the key above.
+		p.set("settings", false, "features", "multi_agent_v2")
 	default:
 		p.set("settings", false, strings.Split(setting, ".")...)
 	}
@@ -294,7 +298,21 @@ func (p *planner) cursor(r Rule) Result {
 		return Result{Limits: limits}
 	}
 	p.set("agent_options", []string{setting}, "disallowedTools")
-	return Result{Mechanism: "disallowedTools", Hidden: true, Blocked: true, Limits: []string{"subagents keep their own tools"}}
+	result := Result{Mechanism: "disallowedTools", Hidden: true, Blocked: true}
+	if r.Builtin != "subagent" {
+		result.Limits = []string{"subagents keep their own tools"}
+	}
+	return result
+}
+
+// hermes turns a toolset off. Only that of subagents has no other tool.
+func (p *planner) hermes(r Rule) Result {
+	toolset := p.setting(r.Builtin)
+	if r.Effect != Hide || toolset == "" {
+		return Result{}
+	}
+	p.set("settings", []string{toolset}, "agent", "disabled_toolsets")
+	return Result{Mechanism: "agent.disabled_toolsets", Hidden: true, Blocked: true}
 }
 
 // grok writes permission rules, which leave a refused tool visible.
@@ -389,8 +407,10 @@ var grokKeys = map[string]struct {
 	"subagent":   {[]string{"subagents", "enabled"}, false},
 }
 
+const grokUserOnly = "the user's config.toml, because Grok Build reads this key in no other"
+
 func (p *planner) grokExposure(r Rule) Result {
-	result := Result{Hidden: true, Blocked: true, Needs: []string{"the user's config.toml, because Grok Build reads this key in no other"}}
+	result := Result{Hidden: true, Blocked: true, Needs: []string{grokUserOnly}}
 	switch key, found := grokKeys[r.Builtin]; {
 	case r.Server == "" && (r.Effect == Show || !found):
 		return Result{}

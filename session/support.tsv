@@ -458,10 +458,10 @@ tool_identity	shell	grok-acp	adapter	""	ci	""
 tool_exposure	builtin	opencode	native	""	2.5.1	""
 tool_exposure	builtin	antigravity-cli	unsupported	""	""	rules refuse a call but the tool stays visible
 tool_exposure	builtin	claude-code	native	""	2.1.353	""
-tool_exposure	builtin	codex-desktop	native	""	0.179.0-alpha.5.1	web_search, shell and subagent only
+tool_exposure	builtin	codex-desktop	native	""	0.180.0-alpha.5.1	web_search, shell and subagent only
 tool_exposure	builtin	pi	native	""	1.10.0	""
 tool_exposure	builtin	grok-cli	native	""	2.0.25	web_search, web_fetch and subagent only
-tool_exposure	builtin	hermes	unsupported	""	""	APK does not write the toolsets of Hermes Agent
+tool_exposure	builtin	hermes	native	""	1.1.0	subagent only
 tool_exposure	builtin	cursor-sdk	native	""	""	""
 tool_exposure	builtin	antigravity-acp	unsupported	""	""	rules refuse a call but the tool stays visible
 tool_exposure	builtin	claude-stream-json	native	""	2.1.353	""

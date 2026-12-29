@@ -10,6 +10,8 @@ user_settings	pi	path	home	.pi/agent/settings.json
 user_settings	antigravity	path	home	.gemini/antigravity-cli/settings.json
 user_settings	grok	path	grok_home	config.toml
 user_settings	grok	path	home	.grok/config.toml
+user_settings	hermes	path	hermes_home	config.yaml
+user_settings	hermes	path	home	.hermes/config.yaml
 user_mcp	claude-code	path	claude_config_dir	.claude.json
 user_mcp	claude-code	path	home	.claude.json
 user_mcp	pi	path	pi_coding_agent_dir	mcp.json
