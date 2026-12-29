@@ -152,6 +152,16 @@ func (g *Gateway) Sessions(ctx context.Context) ([]Session, error) {
 	return live.Sessions, err
 }
 
+// Listed returns ErrUnlisted for a session that the gateway does not list as
+// open.
+func (g *Gateway) Listed(ctx context.Context, id string) error {
+	open, err := g.Sessions(ctx)
+	if err == nil && !slices.ContainsFunc(open, func(s Session) bool { return s.ID == id }) {
+		return ErrUnlisted
+	}
+	return err
+}
+
 // Joined is a session as it was when this connection joined it.
 type Joined struct {
 	Subscription string `json:"subscription_id"`
@@ -170,12 +180,8 @@ var ErrUnlisted = errors.New("the Hermes gateway lists no open session with this
 // Join takes part in a listed session, which Hermes requires for input. It does
 // not touch another, because Hermes would open one that has ended again.
 func (g *Gateway) Join(ctx context.Context, id string) (joined Joined, err error) {
-	open, err := g.Sessions(ctx)
-	if err != nil {
+	if err := g.Listed(ctx, id); err != nil {
 		return joined, err
-	}
-	if !slices.ContainsFunc(open, func(s Session) bool { return s.ID == id }) {
-		return joined, ErrUnlisted
 	}
 	err = g.Call(ctx, "session.resume", map[string]any{"session_id": id, "omit_messages": true}, &joined)
 	return joined, err

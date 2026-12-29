@@ -59,21 +59,28 @@ var connectors = map[Surface]func(context.Context, Host, *Connection){
 
 // Connect finds the route into an interactive session without sending input.
 func (h Host) Connect(ctx context.Context, id Identity) (Connection, error) {
-	surface := interactive(id.Harness)
-	connect := connectors[surface]
-	if connect == nil {
-		return Connection{}, fmt.Errorf("no interactive surface for harness %q", id.Harness)
-	}
-	// The ID names files in harness state directories, so a separator would
-	// read outside them. Delete when no connector joins it into a path.
-	if id.ID == "" || filepath.Base(id.ID) != id.ID || id.ID == ".." || id.ID == "." {
-		return Connection{}, fmt.Errorf("session ID %q is not a single path segment", id.ID)
+	surface, err := id.surface()
+	if err != nil {
+		return Connection{}, err
 	}
 	c := Connection{Identity: id, Surface: surface, State: Unknown}
-	connect(ctx, h, &c)
-	var err error
+	connectors[surface](ctx, h, &c)
 	c.Capabilities, err = c.Surface.Capabilities(c.Version)
 	return c, err
+}
+
+// surface returns the interactive surface that the session is on.
+func (id Identity) surface() (Surface, error) {
+	surface := interactive(id.Harness)
+	if surface == "" {
+		return "", fmt.Errorf("no interactive surface for harness %q", id.Harness)
+	}
+	// The ID names files in harness state directories, so a separator would
+	// read outside them. Delete when no adapter joins it into a path.
+	if id.ID == "" || filepath.Base(id.ID) != id.ID || id.ID == ".." || id.ID == "." {
+		return "", fmt.Errorf("session ID %q is not a single path segment", id.ID)
+	}
+	return surface, nil
 }
 
 func (c *Connection) set(state State, reason string) {

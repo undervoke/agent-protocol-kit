@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/undervoke/agent-protocol-kit/internal/hermes"
@@ -21,13 +20,8 @@ func connectHermes(ctx context.Context, h Host, c *Connection) {
 	}
 	defer gateway.Close()
 	c.Version = gateway.Version
-	open, err := gateway.Sessions(ctx)
-	if err != nil {
+	if err := gateway.Listed(ctx, c.ID); err != nil {
 		c.set(Unknown, err.Error())
-		return
-	}
-	if !slices.ContainsFunc(open, func(s hermes.Session) bool { return s.ID == c.ID }) {
-		c.set(Unknown, hermes.ErrUnlisted.Error())
 		return
 	}
 	c.set(Connectable, "")
