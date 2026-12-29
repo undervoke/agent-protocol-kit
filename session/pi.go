@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
 // PiReceivers is where the receiver extension registers each session it
@@ -82,6 +84,9 @@ func runningPi(ctx context.Context, h Host) ([]Process, error) {
 	var list []Process
 	var sockets []string
 	for _, receiver := range receivers {
+		if host.IsProbe(receiver.Session) {
+			continue
+		}
 		var c Connection
 		c.dial(ctx, receiver.Socket)
 		if c.State == Unknown {

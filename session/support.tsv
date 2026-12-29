@@ -13,9 +13,9 @@ identity	current	pi-rpc	native	""	1.10.0	""
 identity	current	grok-acp	native	""	2.0.25	""
 identity	running	opencode	adapter	""	ci	needs session.OpenCodePresence installed; lists the session that a terminal shows; opencode mini loads no TUI plugin, so it is not listed
 identity	running	antigravity-cli	native	""	ci	a conversation has no process before its first prompt; an agy that opens one which another has open is not listed, even after the other ends; agy -p is listed too, and so is any other process that has the lock file open; agy --server is not verified
-identity	running	claude-code	native	""	ci	claude -p and --bare are listed too; adds .claude.json to a CLAUDE_CONFIG_DIR that Claude Code never opened
+identity	running	claude-code	native	""	ci	claude -p and --bare are listed too, but not a session that model.List opens; adds .claude.json to a CLAUDE_CONFIG_DIR that Claude Code never opened
 identity	running	codex-desktop	unsupported	""	""	whether Desktop has a thread open is not visible
-identity	running	pi	adapter	""	ci	needs message.PiReceiver installed; an RPC worker that loads it is listed too
+identity	running	pi	adapter	""	ci	needs message.PiReceiver installed; an RPC worker that loads it is listed too, but not a session that model.List opens
 identity	running	grok-cli	native	""	ci	sessions open in a terminal, by active_sessions.json, whose rows are undocumented; a terminal stays listed after another took its session over; grok -p and grok agent stdio are not listed
 identity	running	hermes	native	0.23.2	ci	the open sessions that the gateway of HERMES_HOME lists, without those of hermes -z, --source tool and Kanban; the PID is that of the gateway; one whose terminal was killed stays listed for up to sessions.orphan_end_grace_s, 300 seconds by default
 identity	running	cursor-sdk	unsupported	""	""	only the caller knows which process runs the agent

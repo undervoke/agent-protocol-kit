@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
 // connectClaude reads the registry each Claude Code process keeps of itself:
@@ -85,7 +87,7 @@ func runningClaude(ctx context.Context, h Host) ([]Process, error) {
 	var list []Process
 	for _, s := range sessions {
 		// A background session stays listed after its process ended.
-		if s.PID == 0 || s.SessionID == "" {
+		if s.PID == 0 || s.SessionID == "" || host.IsProbe(s.SessionID) {
 			continue
 		}
 		p := Process{Identity: Identity{ID: s.SessionID}, PID: s.PID, Status: claudeStatus[s.Status]}

@@ -9,6 +9,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/undervoke/agent-protocol-kit/internal/host"
 	"github.com/undervoke/agent-protocol-kit/session"
 	"github.com/undervoke/agent-protocol-kit/tool"
 )
@@ -20,7 +21,8 @@ import (
 //
 // Serve passes without calling handle what is no event of the surface: Grok
 // Build also runs the hooks of Claude Code, and its own Stop once more when a
-// session closes.
+// session closes. So it does with the start of a session that APK opens only to
+// ask the harness something, as model.List does.
 func Serve(surface session.Surface, in io.Reader, out io.Writer, handle func(Event) (Reply, error)) error {
 	supports, err := surface.Capabilities("")
 	if err != nil {
@@ -31,7 +33,8 @@ func Serve(surface session.Surface, in io.Reader, out io.Writer, handle func(Eve
 		return err
 	}
 	event, native, err := decode(surface.Harness(), raw)
-	if errors.Is(err, errNoEvent) {
+	// Only the start, so that no choice of an ID gets a tool call past a guard.
+	if errors.Is(err, errNoEvent) || event.Name == SessionStart && host.IsProbe(event.ID) {
 		return json.NewEncoder(out).Encode(object{})
 	}
 	if err != nil {

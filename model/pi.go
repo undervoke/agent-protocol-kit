@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
 // piLevels are the levels of Pi. One of extra is offered only when a model
@@ -34,7 +36,7 @@ type piAnswer struct {
 // tells them only for the model it has selected, and selecting each one would
 // run the handlers of extensions.
 func pi(ctx context.Context, q Query) ([]Model, error) {
-	p, err := start(q.command(ctx, "pi", "--mode", "rpc", "--no-session", "--no-mcp"))
+	p, err := start(q.command(ctx, "pi", "--mode", "rpc", "--no-session", "--session-id", host.ProbeID(), "--no-mcp"))
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +79,7 @@ func piStarts(ctx context.Context, q CompactionQuery) (int, error) {
 		return 0, err
 	}
 	provider, id, _ := strings.Cut(q.Model.ID, "/")
-	cmd := q.command(ctx, "pi", "--mode", "rpc", "--no-session", "--no-mcp", "--offline", "--no-extensions", "-e", path)
+	cmd := q.command(ctx, "pi", "--mode", "rpc", "--no-session", "--session-id", host.ProbeID(), "--no-mcp", "--offline", "--no-extensions", "-e", path)
 	// jiti and Node would each keep a compiled copy of every temporary path.
 	cmd.Env = append(cmd.Env, "APK_PROVIDER="+provider, "APK_MODEL="+id, "JITI_FS_CACHE=false", "NODE_DISABLE_COMPILE_CACHE=1")
 	var said strings.Builder

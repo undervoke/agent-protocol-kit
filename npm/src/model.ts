@@ -39,7 +39,7 @@ export interface Query extends CallOptions {
   dir?: string;
   /** Its environment, instead of that of this process. */
   env?: Environment;
-  /** Its options. */
+  /** Its options, without one that chooses a session. */
   args?: string[];
   /**
    * The IDs of the models whose window is wanted on Claude Code, which sends
@@ -55,7 +55,9 @@ export interface Query extends CallOptions {
  * setting changes, but the process keeps its logs and caches where the harness
  * has them. It runs no hooks of Claude Code, unless `args` has `--settings` of
  * its own. It does run the extensions of Pi and the plugins of OpenCode, which
- * can add models; `--no-extensions` leaves out those of Pi.
+ * can add models; `--no-extensions` leaves out those of Pi. `running` leaves out
+ * the session that this opens on Claude Code and Pi, and `serve` passes its
+ * start, also where an earlier APK installed the adapters.
  *
  * On Hermes Agent it starts nothing and asks the gateway of the home that `env`
  * names, or throws an error with the code `not_running`. `dir` and `args` do not

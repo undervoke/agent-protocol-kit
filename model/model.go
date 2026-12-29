@@ -53,7 +53,7 @@ type Model struct {
 type Query struct {
 	Dir  string   // where the session would start, or "" for the current directory
 	Env  []string // its environment, also when empty, or nil for that of this process
-	Args []string // its options
+	Args []string // its options, without one that chooses a session
 	// Windows are the IDs of the models whose window is wanted on Claude Code,
 	// which sends about ten requests for each to its provider to tell. The
 	// others tell every window without a request, except Antigravity, Grok Build
@@ -81,7 +81,9 @@ var adapters = map[string]adapter{
 // setting changes, but the process keeps its logs and caches where the harness
 // has them. It runs no hooks of Claude Code, unless Args has --settings of its
 // own. It does run the extensions of Pi and the plugins of OpenCode, which can
-// add models; --no-extensions leaves out those of Pi.
+// add models; --no-extensions leaves out those of Pi. Host.Running leaves out
+// the session that this opens on Claude Code and Pi, and hook.Serve passes its
+// start, also where an earlier APK installed the adapters.
 //
 // On Hermes Agent it starts nothing and asks the gateway of the home that Env
 // names, or returns ErrNotRunning. Dir and Args do not count there. ctx is the

@@ -113,6 +113,17 @@ func Stop(cmd *exec.Cmd, stdin io.Closer) {
 	cmd.Wait()
 }
 
+// probe begins the ID of every session that APK starts only to ask its harness
+// something. The adapters and the registry of the harness see a session like any
+// other, and the ID is all that each of them passes on.
+const probe = "a9c09b0e-0000-4000-8000-"
+
+// ProbeID returns the ID for such a session. Claude Code takes only a UUID.
+func ProbeID() string { return probe + UUID()[len(probe):] }
+
+// IsProbe reports whether APK started the session only to ask its harness.
+func IsProbe(id string) bool { return strings.HasPrefix(id, probe) }
+
 // UUID returns a random one, of version 4.
 func UUID() string {
 	var b [16]byte

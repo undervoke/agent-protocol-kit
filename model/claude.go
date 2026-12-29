@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
 // claude asks over the control protocol of stream-json, which the Agent SDK
@@ -126,7 +128,7 @@ func (q Query) control(ctx context.Context, request string, result any) error {
 // closed.
 func (q Query) claudeSession(ctx context.Context) (*process, error) {
 	return start(q.command(ctx, "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-		"--no-session-persistence", "--strict-mcp-config", "--tools", "", "--settings", `{"disableAllHooks":true}`))
+		"--no-session-persistence", "--session-id", host.ProbeID(), "--strict-mcp-config", "--tools", "", "--settings", `{"disableAllHooks":true}`))
 }
 
 func (p *process) claudeControl(request claudeRequest, result any) error {
