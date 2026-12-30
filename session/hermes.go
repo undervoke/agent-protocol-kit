@@ -92,10 +92,12 @@ type hermesSettings struct {
 
 // start follows ContextCompressor of Hermes Agent 1.1.0. It is 0 where more than
 // the settings decides: another engine, and the models of a Codex subscription,
-// for some of which Hermes raises the threshold.
+// for some of which Hermes raises the threshold. It is also 0 without the model,
+// which Hermes does not tell with the estimate that a compaction while idle
+// leaves.
 func (s hermesSettings) start(u hermes.Usage) int {
 	engine := strings.ToLower(s.Context.Engine)
-	if u.Window == 0 || u.Provider == "openai-codex" || engine != "" && engine != "default" && engine != "compressor" {
+	if u.Window == 0 || u.Model == "" || u.Provider == "openai-codex" || engine != "" && engine != "default" && engine != "compressor" {
 		return 0
 	}
 	threshold := s.threshold(u)

@@ -164,7 +164,8 @@ func (g *Gateway) Listed(ctx context.Context, id string) error {
 
 // Usage is what a gateway tells of the context of a session. All of it is 0 or
 // empty while Hermes has no agent loaded for the session: before the first turn,
-// and after a compaction or a change of the model until the next one.
+// and after a compaction or a change of the model until the next one. Only a
+// compaction that Hermes starts while idle leaves an estimate and the window.
 type Usage struct {
 	Model, Provider string
 	Window          int    `json:"context_length"`

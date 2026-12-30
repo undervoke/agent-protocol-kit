@@ -749,7 +749,7 @@ context_usage	used	claude-code	adapter	2.1.358	ci	needs the current plugin of me
 context_usage	used	codex-desktop	unsupported	""	""	APK does not read it yet
 context_usage	used	pi	adapter	1.11.0	ci	needs the current message.PiReceiver; an earlier one reads as unsupported
 context_usage	used	grok-cli	native	2.0.25	ci	from the store of the session, which is undocumented; after /compact it is an estimate, which the store does not mark, so the source is empty
-context_usage	used	hermes	native	1.1.0	ci	unknown together with the window while the gateway has no agent loaded, as after a compaction or /model until the next turn
+context_usage	used	hermes	native	1.1.0	ci	unknown together with the window while the gateway has no agent loaded, as after a compaction or /model until the next turn; a compaction that Hermes starts while idle leaves an estimate
 context_usage	used	cursor-sdk	unsupported	""	""	""
 context_usage	used	antigravity-acp	unsupported	""	""	""
 context_usage	used	claude-stream-json	unsupported	""	""	""
@@ -761,7 +761,7 @@ context_usage	compacts_at	claude-code	adapter	2.1.358	ci	as used; CLAUDE_AUTOCOM
 context_usage	compacts_at	codex-desktop	unsupported	""	""	APK does not read it yet
 context_usage	compacts_at	pi	adapter	1.11.0	ci	as used
 context_usage	compacts_at	grok-cli	adapter	2.0.25	ci	derived from config.toml of GROK_HOME; what an administrator, managed_config.toml or GROK_CONFIG sets is not seen
-context_usage	compacts_at	hermes	adapter	1.1.0	ci	derived from config.yaml as Hermes Agent 1.1.0 does; missing on openai-codex and with another context engine; too high when Hermes reserves output tokens or its summary model has a smaller window
+context_usage	compacts_at	hermes	adapter	1.1.0	ci	derived from config.yaml as Hermes Agent 1.1.0 does; missing while the gateway has no agent loaded, on openai-codex and with another context engine; too high when Hermes reserves output tokens or its summary model has a smaller window
 context_usage	compacts_at	cursor-sdk	unsupported	""	""	""
 context_usage	compacts_at	antigravity-acp	unsupported	""	""	""
 context_usage	compacts_at	claude-stream-json	unsupported	""	""	""
