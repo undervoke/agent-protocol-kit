@@ -1,4 +1,4 @@
-/** Asks which models a harness offers and where it compacts by itself, selects one for a new session, and converts targets for that threshold. */
+/** Asks which models a harness offers and where it compacts by itself, selects one for a new session or for subagents, and converts targets for that threshold. */
 import { call, type CallOptions } from "./rpc.js";
 import type { Environment, Surface } from "./session.js";
 import type { Condition, Setting } from "./tool.js";
@@ -219,4 +219,39 @@ export interface Compaction {
 /** Converts a target. It writes and starts nothing. */
 export function compactAt(surface: Surface, target: Target): Promise<Compaction> {
   return call("model.compactAt", { surface, target });
+}
+
+/** What subagents are to start with. */
+export interface SubagentModel {
+  /**
+   * The one from `list`, or at least its ID. With `efforts`, an effort that is
+   * not among them gets a plan without a `mechanism`.
+   */
+  model: Pick<Model, "id"> & Partial<Pick<Model, "provider" | "efforts" | "default_effort">>;
+  /** For Hermes Agent, as in `Launch`. */
+  provider?: string;
+  /** One of `efforts`, instead of the default. */
+  effort?: string;
+}
+
+/** How a surface can start subagents with a model. */
+export interface SubagentPlan {
+  settings?: Setting[];
+  /** What makes the harness honor the request. Missing means nothing does, and `limits` tells why. */
+  mechanism?: string;
+  /** Conditions the caller has to meet. */
+  needs?: string[];
+  /** What stays without guarantee. */
+  limits?: string[];
+}
+
+/**
+ * Plans the model and the effort of every subagent for which neither the call
+ * nor its definition names a model, with settings that stay. It writes and
+ * starts nothing. A plan is for all of the selection or has no `mechanism`.
+ * Whether a session that is already open follows it is unknown.
+ */
+export function subagentDefault(surface: Surface, { model, provider, effort }: SubagentModel): Promise<SubagentPlan> {
+  const { id, provider: listed, efforts, default_effort } = model;
+  return call("model.subagentDefault", { surface, model: { id, provider: listed, efforts, default_effort }, provider, effort });
 }

@@ -1,6 +1,6 @@
 // Package model lists the models a harness offers, selects the one that a new
-// session starts with, reports the automatic compaction threshold and plans how
-// to change it.
+// session starts with, reports the automatic compaction threshold, and plans how
+// to change it and the default model of subagents.
 package model
 
 import (
@@ -65,16 +65,17 @@ type adapter struct {
 	list      func(context.Context, Query) ([]Model, error)
 	compactAt func(Target) Compaction
 	starts    func(context.Context, CompactionQuery) (int, error)
+	subagents func(SubagentModel) SubagentPlan
 }
 
 var adapters = map[string]adapter{
-	"claude-code": {claude, claudeCompaction, claudeStarts},
-	"codex":       {codexDesktop, codexCompaction, nil},
-	"opencode":    {openCode, openCodeCompaction, nil},
-	"pi":          {pi, piCompaction, piStarts},
-	"antigravity": {antigravity, antigravityCompaction, nil},
-	"grok":        {grok, grokCompaction, nil},
-	"hermes":      {list: hermesAgent},
+	"claude-code": {claude, claudeCompaction, claudeStarts, claudeSubagents},
+	"codex":       {codexDesktop, codexCompaction, nil, codexSubagents},
+	"opencode":    {openCode, openCodeCompaction, nil, openCodeSubagents},
+	"pi":          {pi, piCompaction, piStarts, nil},
+	"antigravity": {antigravity, antigravityCompaction, nil, nil},
+	"grok":        {grok, grokCompaction, nil, grokSubagents},
+	"hermes":      {list: hermesAgent, subagents: hermesSubagents},
 }
 
 // List starts a process of the harness, asks it, and ends it. No session and no

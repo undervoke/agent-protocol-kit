@@ -367,6 +367,13 @@ var methods = map[string]func(call, json.RawMessage) (any, error){
 	}) (any, error) {
 		return model.CompactAt(p.Surface, p.Target)
 	}),
+	"model.subagentDefault": method(func(_ call, p struct {
+		Surface          session.Surface
+		Model            model.Model
+		Provider, Effort string
+	}) (any, error) {
+		return model.SubagentDefault(p.Surface, model.SubagentModel{Model: p.Model, Provider: p.Provider, Effort: p.Effort})
+	}),
 }
 
 func prepareCompaction(c call, f frame) (func() (any, error), error) {

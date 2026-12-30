@@ -659,6 +659,30 @@ model_launch	new_session	antigravity-acp	unsupported	""	""	the client selects th
 model_launch	new_session	claude-stream-json	native	""	ci	see claude-code
 model_launch	new_session	pi-rpc	native	""	ci	see pi
 model_launch	new_session	grok-acp	unsupported	""	""	grok agent takes --model, but drops --reasoning-effort without a word (2.0.25)
+subagent_default	model	opencode	adapter	""	ci	the built-in agents general and explore only
+subagent_default	model	antigravity-cli	unsupported	""	""	no setting for a default model of subagents; what a signed-in account does is not verified
+subagent_default	model	claude-code	native	2.1.251	2.1.358	Explore, Plan and forks keep their own model
+subagent_default	model	codex-desktop	native	""	0.180.0-alpha.5.1	checked with the bundled CLI, not Codex Desktop
+subagent_default	model	pi	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagent_default	model	grok-cli	adapter	""	2.0.25	the built-in agents general-purpose and explore only
+subagent_default	model	hermes	native	""	ci	""
+subagent_default	model	cursor-sdk	unsupported	""	""	no option for a default model of subagents
+subagent_default	model	antigravity-acp	unsupported	""	""	no setting for a default model of subagents; what a signed-in account does is not verified
+subagent_default	model	claude-stream-json	native	2.1.251	ci	Explore, Plan and forks keep their own model
+subagent_default	model	pi-rpc	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagent_default	model	grok-acp	adapter	""	ci	the built-in agents general-purpose and explore only
+subagent_default	effort	opencode	adapter	""	ci	as a variant of the model
+subagent_default	effort	antigravity-cli	unsupported	""	""	no setting for a default model of subagents; what a signed-in account does is not verified
+subagent_default	effort	claude-code	native	2.1.316	2.1.358	also applies to agents that keep their own model, except forks
+subagent_default	effort	codex-desktop	native	""	0.180.0-alpha.5.1	checked with the bundled CLI, not Codex Desktop
+subagent_default	effort	pi	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagent_default	effort	grok-cli	unsupported	""	2.0.25	Grok Build has no setting for the effort of subagents
+subagent_default	effort	hermes	native	""	ci	""
+subagent_default	effort	cursor-sdk	unsupported	""	""	no option for a default model of subagents
+subagent_default	effort	antigravity-acp	unsupported	""	""	no setting for a default model of subagents; what a signed-in account does is not verified
+subagent_default	effort	claude-stream-json	native	2.1.316	ci	also applies to agents that keep their own model, except forks
+subagent_default	effort	pi-rpc	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
+subagent_default	effort	grok-acp	unsupported	""	2.0.25	Grok Build has no setting for the effort of subagents
 auto_compaction	launch	opencode	unsupported	""	""	OPENCODE_CONFIG_CONTENT reaches only a server that the launch starts itself; APK does not set it
 auto_compaction	launch	antigravity-cli	native	1.5.15	1.6.1	a shared server that runs already may not take the variable
 auto_compaction	launch	claude-code	native	2.1.221	2.1.353	""
