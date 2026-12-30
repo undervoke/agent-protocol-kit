@@ -100,20 +100,37 @@ func Prepare(ctx context.Context, surface session.Surface, l Launch) (Prepared, 
 	if l.Model.ID == "" {
 		return Prepared{}, errors.New("the launch names no model")
 	}
-	// Dropping it could start the model of another provider. Delete when every
-	// surface takes one.
-	l.Provider = cmp.Or(l.Provider, l.Model.Provider)
-	if l.Provider != "" && surface != session.Hermes {
-		return Prepared{}, fmt.Errorf("%s takes no provider apart from the ID of the model", surface)
+	if l.Provider, err = provider(surface, l.Provider, l.Model); err != nil {
+		return Prepared{}, err
 	}
-	if l.Effort != "" && l.Model.Efforts != nil && !slices.Contains(l.Model.Efforts, l.Effort) {
-		return refused("%s does not take the effort %s, only %q", l.Model.ID, l.Effort, l.Model.Efforts)
+	if lacks := lacksEffort(l.Model, l.Effort); lacks != "" {
+		return refused("%s", lacks)
 	}
 	made, err := prepare(ctx, l)
 	if made.Outcome == Ready {
 		made.Limits = append(made.Limits, "the selection can change in the session")
 	}
 	return made, err
+}
+
+// provider returns the one to use, for a surface that takes one apart from the
+// ID of the model.
+func provider(surface session.Surface, asked string, m Model) (string, error) {
+	asked = cmp.Or(asked, m.Provider)
+	// Dropping it could start the model of another provider. Delete when every
+	// surface takes one.
+	if asked != "" && surface != session.Hermes {
+		return "", fmt.Errorf("%s takes no provider apart from the ID of the model", surface)
+	}
+	return asked, nil
+}
+
+// lacksEffort tells that the model does not take the effort, as far as List told.
+func lacksEffort(m Model, effort string) string {
+	if effort == "" || m.Efforts == nil || slices.Contains(m.Efforts, effort) {
+		return ""
+	}
+	return fmt.Sprintf("%s does not take the effort %s, only %q", m.ID, effort, m.Efforts)
 }
 
 func refused(format string, args ...any) (Prepared, error) {

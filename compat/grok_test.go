@@ -13,14 +13,16 @@ func grokRig(t *testing.T) *rig {
 	m := newModel(t)
 	// Without a proxy that answers, nothing reaches the servers of Grok Build.
 	r := newRig(t, m, "HTTPS_PROXY=http://127.0.0.1:9", "HTTP_PROXY=http://127.0.0.1:9", "GROK_DISABLE_AUTOUPDATER=1")
-	set := func(value any, key ...string) { r.toml(".grok/config.toml", value, key...) }
-	set(false, "features", "telemetry")
-	set("fake", "models", "default")
-	set(m.URL+"/v1", "model", "fake", "base_url")
-	set("local", "model", "fake", "api_key")
-	set("chat_completions", "model", "fake", "api_backend")
-	set(128000, "model", "fake", "context_window")
+	r.toml(".grok/config.toml", false, "features", "telemetry")
+	r.toml(".grok/config.toml", "fake", "models", "default")
+	r.grokModel("fake")
 	return r
+}
+
+func (r *rig) grokModel(id string) {
+	for key, value := range map[string]any{"base_url": r.m.URL + "/v1", "api_key": "local", "api_backend": "chat_completions", "context_window": 128000} {
+		r.toml(".grok/config.toml", value, "model", id, key)
+	}
 }
 
 func grokTool(command string) reply {

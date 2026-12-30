@@ -43,6 +43,14 @@ func hermesRig(t *testing.T) *rig {
 	return r
 }
 
+// secondHermes adds a provider named second with the model org/other, neither of
+// which is the default.
+func (r *rig) secondHermes() *model {
+	second := newModel(r.t)
+	r.merge(".hermes/config.yaml", map[string]any{"base_url": second.URL + "/v1", "api_key": "fake", "models": map[string]any{"org/other": map[string]any{}}}, "providers", "second")
+	return second
+}
+
 func hermesTool(command string) reply {
 	return reply{Tool: "terminal", Args: map[string]any{"command": command}}
 }

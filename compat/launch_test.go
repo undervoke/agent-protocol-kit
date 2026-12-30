@@ -96,9 +96,8 @@ func TestAntigravityInteractiveLaunch(t *testing.T) {
 
 func TestGrokInteractiveLaunch(t *testing.T) {
 	r := grokRig(t)
-	for key, value := range map[string]any{"base_url": r.m.URL + "/v1", "api_key": "local", "api_backend": "chat_completions", "context_window": 128000, "supports_reasoning_effort": true} {
-		r.toml(".grok/config.toml", value, "model", "other", key)
-	}
+	r.grokModel("other")
+	r.toml(".grok/config.toml", true, "model", "other", "supports_reasoning_effort")
 	l := models.Launch{Model: models.Model{ID: "other"}, Effort: "low"}
 	r.starts(session.GrokCLI, l, "other", `"reasoning_effort":"low"`, func(args []string) {
 		r.terminal("grok", append(args, "--always-approve", "--trust", "OPEN-0")...)
@@ -108,8 +107,7 @@ func TestGrokInteractiveLaunch(t *testing.T) {
 func TestOpenCodeLaunch(t *testing.T) {
 	r := openCodeRig(t)
 	r.write(".config/opencode/plugins/apk-presence/tui.ts", session.OpenCodePresence)
-	r.merge(".config/opencode/opencode.json", map[string]any{"limit": map[string]any{"context": 100000, "output": 8000},
-		"capabilities": map[string]any{"tools": true, "input": []string{"text"}, "output": []string{"text"}}}, "providers", "fake", "models", "org/other")
+	r.otherOpenCode()
 	r.stream(func([]byte) {}, "opencode", "serve", "--service", "--port", "0")
 	r.wait("the service", func() bool { return r.openCodeService().URL != "" })
 	l := models.Launch{Model: models.Model{ID: "fake/org/other"}, Effort: "low"}
@@ -122,8 +120,7 @@ func TestOpenCodeLaunch(t *testing.T) {
 
 func TestHermesLaunch(t *testing.T) {
 	r := hermesRig(t)
-	second := newModel(t)
-	r.merge(".hermes/config.yaml", map[string]any{"base_url": second.URL + "/v1", "api_key": "fake", "models": map[string]any{"org/other": map[string]any{}}}, "providers", "second")
+	second := r.secondHermes()
 	r.stream(func([]byte) {}, "hermes", "gateway", "run")
 	l := models.Launch{Dir: r.work, Env: r.vars, Model: models.Model{ID: "org/other"}, Provider: "second", Effort: "none-such", Title: "Launch"}
 	// Only a gateway that is ready gets to refuse the effort.

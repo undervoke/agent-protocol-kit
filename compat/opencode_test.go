@@ -30,6 +30,12 @@ func openCodeRig(t *testing.T) *rig {
 	return r
 }
 
+// otherOpenCode adds the model fake/org/other, which is not the default.
+func (r *rig) otherOpenCode() {
+	r.merge(".config/opencode/opencode.json", map[string]any{"limit": map[string]any{"context": 100000, "output": 8000},
+		"capabilities": map[string]any{"tools": true, "input": []string{"text"}, "output": []string{"text"}}}, "providers", "fake", "models", "org/other")
+}
+
 func (r *rig) openCodeService() (service opencode.Server) {
 	readJSON(filepath.Join(r.home, ".local/state/opencode/service.json"), &service)
 	return service
