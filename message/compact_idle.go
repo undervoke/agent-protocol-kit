@@ -10,11 +10,10 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/undervoke/agent-protocol-kit/internal/claude"
 	"github.com/undervoke/agent-protocol-kit/internal/host"
 	"github.com/undervoke/agent-protocol-kit/session"
 )
@@ -88,7 +87,7 @@ func compactOpenCode(ctx context.Context, c session.Connection) (IdleCompacted, 
 func awaitOpenCode(ctx context.Context, c session.Connection, id string) IdleCompacted {
 	got := IdleCompacted{CompactUnknown, waitEnded}
 	left := false // the inbox, so that only a message can still hold it
-	pollUntil(ctx, func() bool {
+	host.PollUntil(ctx, func() bool {
 		status, answer, err := openCode(ctx, c, http.MethodGet, c.ID+"/message/"+id, nil)
 		switch {
 		case err != nil:
@@ -180,35 +179,22 @@ func compactPi(ctx context.Context, c session.Connection) (IdleCompacted, error)
 	return IdleCompacted{answer.Compact, "Pi completed the compaction"}, nil
 }
 
-// claudeTakes is how long the plugin has to take a request, which it looks for
-// twice a second.
-const claudeTakes = 5 * time.Second
-
-// compactClaude leaves a file for the plugin in message/claude and reads its
-// answer from the transcript. A request that nobody takes is taken back.
+// compactClaude leaves a request for the plugin in message/claude and reads its
+// answer from the transcript.
 func compactClaude(ctx context.Context, c session.Connection) (IdleCompacted, error) {
 	id := host.UUID()
 	seen := transcripts{}
 	seen.skip(c)
-	request, err := requestClaude(c, id)
-	if err != nil {
+	switch taken, err := claude.Ask(ctx, c.Route.Requests, c.ID, id, map[string]any{}); {
+	case err != nil && !taken:
 		return IdleCompacted{}, err
-	}
-	poll(ctx, claudeTakes, func() bool {
-		_, err := os.Stat(request)
-		return errors.Is(err, fs.ErrNotExist)
-	})
-	// Only one side can remove the file, so a removal here means that no
-	// session has the request or will get it.
-	if err := os.Remove(request); err == nil && ctx.Err() != nil {
-		return IdleCompacted{}, context.Cause(ctx)
-	} else if err == nil {
-		return IdleCompacted{CompactUnsupported, "no session with the plugin of message.ClaudeCompactor took the request"}, nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	case err != nil:
 		return IdleCompacted{CompactUnknown, err.Error()}, nil
+	case !taken:
+		return IdleCompacted{CompactUnsupported, "no session with the plugin of message.ClaudeCompactor took the request"}, nil
 	}
 	got := IdleCompacted{CompactUnknown, waitEnded}
-	pollUntil(ctx, func() bool {
+	host.PollUntil(ctx, func() bool {
 		found, err := seen.find(c, func(line []byte) bool { return claudeCompacted(line, id, &got) })
 		if err != nil {
 			got.Reason = err.Error()
@@ -216,20 +202,6 @@ func compactClaude(ctx context.Context, c session.Connection) (IdleCompacted, er
 		return found || err != nil
 	})
 	return got, nil
-}
-
-// requestClaude writes the file in one step, because the plugin can look at any
-// moment.
-func requestClaude(c session.Connection, id string) (path string, err error) {
-	if err := os.MkdirAll(c.Route.Requests, 0o700); err != nil {
-		return "", err
-	}
-	path = filepath.Join(c.Route.Requests, c.ID+"."+id+".json")
-	content := fmt.Appendf(nil, `{"until":%d}`, time.Now().Add(claudeTakes).UnixMilli())
-	if err := os.WriteFile(path+".new", content, 0o600); err != nil {
-		return "", err
-	}
-	return path, os.Rename(path+".new", path)
 }
 
 // claudeCompacted reports whether a transcript record answers the request, and
@@ -253,10 +225,10 @@ func claudeCompacted(line []byte, id string, got *IdleCompacted) bool {
 //go:embed claude/.claude-plugin/plugin.json claude/hooks/hooks.json claude/hooks/register.ts
 var claudePlugin embed.FS
 
-// ClaudeCompactor returns the files of the plugin that CompactIdle and
-// session.Host.ContextUsage need in a Claude Code session, by their path in the
-// plugin's directory. The caller installs them as Claude Code installs any
-// plugin.
+// ClaudeCompactor returns the files of the plugin that CompactIdle,
+// session.Host.ContextUsage and session.Host.Rename need in an open Claude Code
+// session, by their path in the plugin's directory. The caller installs them as
+// Claude Code installs any plugin.
 func ClaudeCompactor() map[string]string {
 	files := map[string]string{}
 	fs.WalkDir(claudePlugin, "claude", func(path string, entry fs.DirEntry, _ error) error {

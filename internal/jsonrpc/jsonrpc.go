@@ -4,7 +4,6 @@ package jsonrpc
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os/exec"
 
@@ -14,6 +13,17 @@ import (
 // ErrRejected marks a request the harness answered with an error. Any other
 // error after a request was written leaves its outcome unknown.
 var ErrRejected = errors.New("the harness rejected the request")
+
+// Rejection is the error of a rejected request.
+type Rejection struct {
+	Code    int
+	Message string
+	Data    json.RawMessage
+}
+
+func (r *Rejection) Error() string { return ErrRejected.Error() + ": " + r.Message }
+
+func (r *Rejection) Unwrap() error { return ErrRejected }
 
 // Client is one process.
 type Client struct {
@@ -68,7 +78,7 @@ func (c *Client) Call(method string, params, result any) error {
 			ID     *int
 			Method string
 			Result json.RawMessage
-			Error  *struct{ Message string }
+			Error  *Rejection
 		}
 		if err := c.decoder.Decode(&frame); err != nil {
 			return err
@@ -77,7 +87,7 @@ func (c *Client) Call(method string, params, result any) error {
 			continue
 		}
 		if frame.Error != nil {
-			return fmt.Errorf("%w: %s", ErrRejected, frame.Error.Message)
+			return frame.Error
 		}
 		return json.Unmarshal(frame.Result, result)
 	}

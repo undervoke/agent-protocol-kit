@@ -181,16 +181,5 @@ func prepare(supports session.Capabilities, m Message) (Receipt, error) {
 func poll(ctx context.Context, wait time.Duration, check func() bool) bool {
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
-	return pollUntil(ctx, check)
-}
-
-func pollUntil(ctx context.Context, check func() bool) bool {
-	for !check() {
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(100 * time.Millisecond):
-		}
-	}
-	return true
+	return host.PollUntil(ctx, check)
 }

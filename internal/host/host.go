@@ -3,6 +3,7 @@
 package host
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/csv"
 	"fmt"
@@ -111,6 +112,18 @@ func Stop(cmd *exec.Cmd, stdin io.Closer) {
 	kill := time.AfterFunc(2*time.Second, func() { cmd.Process.Kill() })
 	defer kill.Stop()
 	cmd.Wait()
+}
+
+// PollUntil reports whether the check succeeded before ctx ended.
+func PollUntil(ctx context.Context, check func() bool) bool {
+	for !check() {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return true
 }
 
 // probe begins the ID of every session that APK starts only to ask its harness
