@@ -79,7 +79,7 @@ func readClaude(_ context.Context, dir, id, path string) (*transcript, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &transcript{Saved: Saved{Identity: Identity{ID: strings.TrimSuffix(filepath.Base(path), ".jsonl")}, Path: path, UpdatedAt: changed(path)}}
+	t := &transcript{Saved: Saved{Identity: Identity{ID: strings.TrimSuffix(filepath.Base(path), ".jsonl")}, Path: path}}
 	records := make([]claudeRecord, len(lines))
 	var custom, agent, ai string
 	places := map[string][]int{} // of each UUID
@@ -107,6 +107,7 @@ func readClaude(_ context.Context, dir, id, path string) (*transcript, error) {
 		t.claude(records[i], lines[i])
 	}
 	t.Title = cmp.Or(custom, agent, ai, t.firstPrompt())
+	t.UpdatedAt = cmp.Or(t.active(), changed(path))
 	return t, nil
 }
 

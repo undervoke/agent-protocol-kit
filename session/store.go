@@ -46,7 +46,11 @@ type Saved struct {
 	// Title is the one the harness shows, or the first prompt on one line.
 	Title string `json:"title,omitempty"`
 	// CWD is the project the session works in.
-	CWD       string    `json:"cwd,omitempty"`
+	CWD string `json:"cwd,omitempty"`
+	// UpdatedAt is the time of the last message or compaction on the active
+	// branch. List takes that of the harness where it keeps an index, which for
+	// Codex Desktop also counts bookkeeping. Without any of these it is the time
+	// the file changed.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
 }
 
@@ -153,8 +157,8 @@ func (s Store) archive() (archive, error) {
 	return a, nil
 }
 
-// List returns up to limit saved sessions, the most recently changed first. A
-// limit of 0 returns all. A store that does not exist yet holds none.
+// List returns up to limit saved sessions, the latest UpdatedAt first. A limit
+// of 0 returns all. A store that does not exist yet holds none.
 func (s Store) List(ctx context.Context, limit int) ([]Saved, error) {
 	a, err := s.archive()
 	if err != nil {
@@ -171,8 +175,11 @@ func (s Store) List(ctx context.Context, limit int) ([]Saved, error) {
 	return list, err
 }
 
-// newest describes the most recently changed files until limit of them hold a
-// session.
+// newest describes the files that hold the most recently updated sessions, up to
+// limit of them. Describing one can take reading hundreds of megabytes. A file
+// changes no earlier than the activity it stores, so newest goes from the last
+// changed one back, and stops at the first that changed too early to displace a
+// session it already has.
 func newest(ctx context.Context, paths []string, limit int, describe func(path string) (Saved, bool)) ([]Saved, error) {
 	type file struct {
 		path    string
@@ -187,21 +194,21 @@ func newest(ctx context.Context, paths []string, limit int, describe func(path s
 	slices.SortStableFunc(files, func(a, b file) int { return b.changed.Compare(a.changed) })
 	var list []Saved
 	for _, f := range files {
-		if len(list) == limit {
+		if len(list) == limit && !f.changed.After(list[limit-1].UpdatedAt) {
 			break
 		}
 		if err := ctx.Err(); err != nil {
 			return list, err
 		}
 		if saved, ok := describe(f.path); ok {
-			saved.Path, saved.UpdatedAt = f.path, f.changed
-			list = append(list, saved)
+			saved.Path, saved.UpdatedAt = f.path, cmp.Or(saved.UpdatedAt, f.changed)
+			list = latest(append(list, saved), limit)
 		}
 	}
 	return list, nil
 }
 
-// latest sorts sessions by their last change and returns up to limit of them.
+// latest sorts sessions by their last update and returns up to limit of them.
 func latest(list []Saved, limit int) []Saved {
 	slices.SortStableFunc(list, func(a, b Saved) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
 	if limit >= 0 && len(list) > limit {

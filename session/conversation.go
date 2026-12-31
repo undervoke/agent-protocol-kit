@@ -347,6 +347,17 @@ func (t *transcript) add(r Record) {
 	t.records = append(t.records, r)
 }
 
+// active returns the time of the last message or compaction, or zero when none
+// has one.
+func (t *transcript) active() (at time.Time) {
+	for _, r := range t.records {
+		if r.Kind != OtherRecord && r.Time.After(at) {
+			at = r.Time.UTC()
+		}
+	}
+	return at
+}
+
 // ancestry returns the places of the records from the root to a leaf.
 func (t *transcript) ancestry(leaf int, places map[string][]int, parent func(place int) string) (branch []int) {
 	for leaf >= 0 {

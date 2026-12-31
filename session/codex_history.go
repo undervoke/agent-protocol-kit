@@ -134,7 +134,7 @@ func readCodex(ctx context.Context, dir, id, path string) (*transcript, error) {
 	} else if path = codexFile(path); path == "" {
 		return nil, ErrNotFound
 	}
-	t := &transcript{Saved: Saved{Path: path, UpdatedAt: changed(path)}}
+	t := &transcript{Saved: Saved{Path: path}}
 	lines, err := t.codexLines(dir, path, -1, map[string]bool{})
 	if err != nil {
 		return nil, err
@@ -146,9 +146,11 @@ func readCodex(ctx context.Context, dir, id, path string) (*transcript, error) {
 		return nil, errors.New(path + " is not a Codex rollout")
 	}
 	if !byID {
-		thread, _ = codexThread(ctx, dir, t.ID) // only for the title
+		thread, _ = codexThread(ctx, dir, t.ID) // only for what the rollout lacks
 	}
-	t.Title = cmp.Or(codexSaved(thread).Title, t.firstPrompt())
+	indexed := codexSaved(thread)
+	t.Title = cmp.Or(indexed.Title, t.firstPrompt())
+	t.UpdatedAt = cmp.Or(t.active(), indexed.UpdatedAt, changed(path))
 	return t, nil
 }
 

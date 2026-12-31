@@ -70,7 +70,7 @@ func readPi(_ context.Context, dir, id, path string) (*transcript, error) {
 	if header.Version != piFormat {
 		return nil, fmt.Errorf("%s has version %d of the Pi session format; only version %d can be read", path, header.Version, piFormat)
 	}
-	t := &transcript{Saved: Saved{Identity: Identity{ID: header.ID}, Path: path, CWD: header.CWD, UpdatedAt: changed(path)},
+	t := &transcript{Saved: Saved{Identity: Identity{ID: header.ID}, Path: path, CWD: header.CWD},
 		hidden: map[string]bool{}, edited: map[string][]Part{}}
 	entries, places, title := make([]piEntry, len(lines)), map[string][]int{}, ""
 	leaf := -1
@@ -90,6 +90,7 @@ func readPi(_ context.Context, dir, id, path string) (*transcript, error) {
 		t.pi(entries[i], lines[i])
 	}
 	t.Title = cmp.Or(title, t.firstPrompt())
+	t.UpdatedAt = cmp.Or(t.active(), changed(path))
 	return t, nil
 }
 

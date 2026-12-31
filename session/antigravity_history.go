@@ -49,8 +49,8 @@ func listAntigravity(ctx context.Context, dir string, limit int) ([]Saved, error
 		if r.text("parent_conversation_id") != "" {
 			continue // a subagent
 		}
-		saved := Saved{Identity: Identity{ID: id}, Path: filepath.Join(root, "conversations", id+".db"), Title: cmp.Or(r.text("title"), r.text("preview"))}
-		saved.UpdatedAt, _ = r["last_modified_time"].(time.Time)
+		saved := agySaved(r)
+		saved.ID, saved.Path = id, filepath.Join(root, "conversations", id+".db")
 		var folders []string
 		if json.Unmarshal([]byte(r.text("workspace_uris")), &folders) == nil && len(folders) > 0 {
 			saved.CWD = filePath(folders[0])
@@ -104,7 +104,7 @@ func readAntigravity(ctx context.Context, dir, id, path string) (*transcript, er
 		return nil, err
 	}
 	defer db.Close()
-	t := &transcript{Saved: Saved{Identity: Identity{ID: strings.TrimSuffix(filepath.Base(path), ".db")}, Path: path, UpdatedAt: changed(path)}}
+	t := &transcript{Saved: Saved{Identity: Identity{ID: strings.TrimSuffix(filepath.Base(path), ".db")}, Path: path}}
 	about, err := query(ctx, db, "SELECT data FROM trajectory_metadata_blob WHERE id = 'main'")
 	if err != nil {
 		return nil, err
@@ -120,17 +120,19 @@ func readAntigravity(ctx context.Context, dir, id, path string) (*transcript, er
 	for _, step := range steps {
 		t.antigravity(step)
 	}
-	t.Title = cmp.Or(agyTitle(ctx, dir, t.ID), t.firstPrompt())
+	var indexed Saved
+	if rows, _ := agyIndex(ctx, dir, " WHERE conversation_id = ?", t.ID); len(rows) > 0 {
+		indexed = agySaved(rows[0])
+	}
+	t.Title = cmp.Or(indexed.Title, t.firstPrompt())
+	t.UpdatedAt = cmp.Or(t.active(), indexed.UpdatedAt, changed(path))
 	return t, nil
 }
 
-// agyTitle returns the title that the index of conversations has for one.
-func agyTitle(ctx context.Context, dir, id string) string {
-	rows, _ := agyIndex(ctx, dir, " WHERE conversation_id = ?", id)
-	if len(rows) == 0 {
-		return ""
-	}
-	return cmp.Or(rows[0].text("title"), rows[0].text("preview"))
+// agySaved returns the title and time that the index has for a conversation.
+func agySaved(r row) Saved {
+	at, _ := r["last_modified_time"].(time.Time)
+	return Saved{Title: cmp.Or(r.text("title"), r.text("preview")), UpdatedAt: at}
 }
 
 // antigravity adds one step.
