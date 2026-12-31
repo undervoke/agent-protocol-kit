@@ -4,6 +4,7 @@
 - **Harness-specific implementation.** Choose or combine native features and add adapter logic as needed to fulfill the same contract on each harness.
 - **Exact harness names.** Never group or mix different harnesses of one provider under a shared name. For example, write "Codex Desktop", not "Codex": APK supports Codex Desktop but not Codex CLI.
 - **Support limits.** When direct support is missing, use a fallback if the contract permits it. Tell callers which approach was used and which guarantees remain unavailable.
+- **Private RPCs.** Limit undocumented or private RPCs to narrow, low-blast-radius operations; one exception never licenses broader reliance. If an endpoint or schema drifts, APK may return `unsupported`—at runtime on method mismatch or by dropping support—rather than chasing internal changes. Record each private RPC in `session/support.tsv` and track it with `compat` tests. (e.g., Session rename)
 - **Ownership.** APK owns protocol implementation and compatibility. Consumers own product policy and workflows.
 
 ## Compatibility testing
