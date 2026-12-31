@@ -1,7 +1,7 @@
-// Compacts the running Claude Code session when message.CompactIdle asks for it
-// with a file, and keeps the usage of its context in a file for
-// session.Host.ContextUsage. A request through the inbox would reach the model
-// wherever this plugin does not run.
+// Compacts or renames the running Claude Code session when message.CompactIdle or
+// session.Host.Rename asks for it with a file, and keeps the usage of its context
+// in a file for session.Host.ContextUsage. A request through the inbox would reach
+// the model wherever this plugin does not run.
 import type { EngineInterface, Register } from 'claude-code'
 
 type Answer = { outcome: string; reason: string }
@@ -36,26 +36,58 @@ async function settle($: EngineInterface, session: string, id: string) {
   await $.session.append({ message: { type: 'system', name: 'agent-protocol-kit.compacted', content: [], data: { id, ...answer } } })
 }
 
+// rename waits for the end of a turn by itself. The command would do so in the
+// queue of this process, where /clear or /resume can put another conversation
+// before it runs.
+async function rename($: EngineInterface, session: string, title: string): Promise<Answer> {
+  for (;;) {
+    const { state } = await $.session.info()
+    // Nothing may be awaited between this and the command.
+    if ((await $.session.id()) !== session) return { outcome: 'refused', reason: 'Claude Code left the session before its turn ended' }
+    if (state?.status === 'idle' || state?.waitingFor === 'dialog open') break
+    await $.clock.sleep(500)
+  }
+  try {
+    const { text } = await $.command.run({ command: 'rename', args: title })
+    return { outcome: 'renamed', reason: text ?? '' }
+  } catch (error) {
+    return { outcome: 'refused', reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+// answer leaves the file for Rename, or removes it when nobody waits for it.
+async function answer($: EngineInterface, path: string, content: Answer) {
+  await $.fs.write(`${path}.new`, JSON.stringify(content))
+  await $.fs.rename(`${path}.new`, path)
+  await $.clock.sleep(5000)
+  await $.fs.remove(path).catch(() => {})
+}
+
 // A request is <session>.<id>.json. Whoever removes the file has it: this
-// process, another one with the session open, or CompactIdle taking it back.
-async function take($: EngineInterface, session: string, id: string, path: string) {
-  const { until } = JSON.parse(await $.fs.read(path))
-  if ((await $.clock.now()) > until) return // CompactIdle takes it back
+// process, another one with the session open, or the one who asked taking it
+// back.
+async function take($: EngineInterface, session: string, id: string, path: string, log: (error: unknown) => void) {
+  const { until, title } = JSON.parse(await $.fs.read(path))
+  if ((await $.clock.now()) > until) return // whoever asked takes it back
   await $.fs.remove(path)
-  await settle($, session, id)
+  if (title === undefined) return settle($, session, id)
+  // Not awaited, so that the next request is taken while this one waits.
+  rename($, session, title).then(content => answer($, path.replace(/json$/, 'answer'), content)).catch(log)
 }
 
 async function root($: EngineInterface) {
   return `${(await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`}/apk`
 }
 
-async function look($: EngineInterface) {
-  const directory = `${await root($)}/compact`
+// look has a directory for each kind of request, because an earlier version of
+// this plugin compacts for whatever it finds in the first.
+async function look($: EngineInterface, kind: 'compact' | 'rename') {
+  const directory = `${await root($)}/${kind}`
   const session = await $.session.id()
   for (const { name } of await $.fs.list(directory).catch(() => [])) {
     if (!name.startsWith(`${session}.`) || !name.endsWith('.json')) continue
-    await take($, session, name.slice(session.length + 1, -'.json'.length), `${directory}/${name}`)
-      .catch(error => $.ui.log(`agent-protocol-kit: ${name}: ${error}`, { to: 'debug' }))
+    const log = (error: unknown) => $.ui.log(`agent-protocol-kit: ${name}: ${error}`, { to: 'debug' })
+    await take($, session, name.slice(session.length + 1, -'.json'.length), `${directory}/${name}`, log).catch(log)
   }
 }
 
@@ -89,7 +121,8 @@ async function keep($: EngineInterface) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     if (e.isInteractive) {
-      $.clock.every(500, () => look($))
+      $.clock.every(500, () => look($, 'compact'))
+      $.clock.every(500, () => look($, 'rename'))
       $.clock.every(2000, () => keep($).catch(error => $.ui.log(`agent-protocol-kit: usage: ${error}`, { to: 'debug' })))
     }
     return next(e)

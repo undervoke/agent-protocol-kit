@@ -1,10 +1,12 @@
 package session
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -164,4 +166,54 @@ func usageAntigravity(ctx context.Context, h Host, id string) (r reading, err er
 		r.Used = int(count.Uint(1))
 	}
 	return r, err
+}
+
+// renameAntigravity calls a private RPC of the process that has the conversation
+// open. Nothing else gives a conversation another title.
+func renameAntigravity(ctx context.Context, h Host, id string) (renaming, error) {
+	title := func(ctx context.Context) (string, error) {
+		rows, err := agyIndex(ctx, filepath.Dir(h.antigravity()), " WHERE conversation_id = ?", id)
+		if err != nil {
+			return "", err
+		} else if len(rows) == 0 {
+			return "", ErrNotFound
+		}
+		return rows[0].text("title"), nil
+	}
+	if _, err := title(ctx); err != nil {
+		return renaming{}, err
+	}
+	c := Connection{Identity: Identity{ID: id}}
+	if connectAntigravity(ctx, h, &c); c.State != Connectable {
+		return renaming{}, noRoute("agy renames only a conversation that it has open: " + c.Reason)
+	}
+	route := map[string]string{}
+	for _, variable := range c.Route.Env {
+		name, value, _ := strings.Cut(variable, "=")
+		route[name] = value
+	}
+	return renaming{title: title, live: LiveUnknown,
+		ask: func(ctx context.Context, title string) (RenameOutcome, string) {
+			// Without the merge, the conversation would lose its other annotations,
+			// such as that it is pinned.
+			body := encode(map[string]any{"cascadeIds": []string{id}, "annotations": map[string]string{"title": title}, "mergeAnnotations": true})
+			request, err := http.NewRequestWithContext(ctx, http.MethodPost,
+				"http://"+route["ANTIGRAVITY_LS_ADDRESS"]+"/exa.language_server_pb.LanguageServerService/UpdateConversationAnnotations", bytes.NewReader(body))
+			if err != nil {
+				return RenameRefused, err.Error()
+			}
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("x-codeium-csrf-token", route["ANTIGRAVITY_CSRF_TOKEN"])
+			response, err := http.DefaultClient.Do(request)
+			if err != nil {
+				return RenameUnconfirmed, err.Error()
+			}
+			defer response.Body.Close()
+			outcome, reason := answered(response, RenameUnsupported)
+			if outcome == RenameUnsupported {
+				reason = "this agy does not take the private request UpdateConversationAnnotations as APK sends it: " + reason
+			}
+			return outcome, reason
+		},
+	}, nil
 }

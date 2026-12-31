@@ -124,6 +124,7 @@ func (s openCodeService) activeStatus(ctx context.Context, id string) Status {
 
 type openCodeSession struct {
 	ParentID string `json:"parentID"`
+	Title    string
 	Location struct{ Directory string }
 	// Time tells when the session last began and ceased to work.
 	Time struct{ Busy, Idle float64 }
@@ -228,4 +229,32 @@ func connectOpenCode(ctx context.Context, h Host, c *Connection) {
 		json.NewDecoder(response.Body).Decode(&failure)
 		c.set(Unknown, response.Status+" "+failure.Message)
 	}
+}
+
+// renameOpenCode asks the background service, which has the saved sessions too.
+func renameOpenCode(ctx context.Context, h Host, id string) (renaming, error) {
+	c := Connection{Identity: Identity{ID: id}}
+	switch connectOpenCode(ctx, h, &c); c.State {
+	case Closed:
+		return renaming{}, ErrNotFound
+	case Unknown:
+		return renaming{}, noRoute(c.Reason)
+	}
+	service := openCodeService{opencode.Server{URL: c.Route.Address, Password: c.Route.Secret}}
+	path := "/api/session/" + id
+	return renaming{live: LiveShown,
+		title: func(ctx context.Context) (string, error) {
+			var session openCodeSession
+			err := service.Get(ctx, path, &session)
+			return session.Title, err
+		},
+		ask: func(ctx context.Context, title string) (RenameOutcome, string) {
+			response, err := service.Do(ctx, http.MethodPatch, path, encode(map[string]string{"title": title}))
+			if err != nil {
+				return RenameUnconfirmed, err.Error()
+			}
+			defer response.Body.Close()
+			return answered(response, RenameRefused)
+		},
+	}, nil
 }

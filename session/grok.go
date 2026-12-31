@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -124,6 +125,16 @@ func listGrok(ctx context.Context, dir string, limit int) ([]Saved, error) {
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
+	client, err := startGrok(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	defer client.Close()
+	return listACP(client, limit)
+}
+
+// startGrok starts an agent that has no session open.
+func startGrok(ctx context.Context, dir string) (*jsonrpc.Client, error) {
 	// Without --no-leader it would join the daemon that terminals share, or start
 	// one.
 	cmd := exec.CommandContext(ctx, "grok", "agent", "--no-leader", "stdio")
@@ -132,11 +143,11 @@ func listGrok(ctx context.Context, dir string, limit int) ([]Saved, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer client.Close()
 	if err := client.Call("initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &struct{}{}); err != nil {
+		client.Close()
 		return nil, err
 	}
-	return listACP(client, limit)
+	return client, nil
 }
 
 func listACP(client *jsonrpc.Client, limit int) (list []Saved, err error) {
@@ -163,4 +174,44 @@ func listACP(client *jsonrpc.Client, limit int) (list []Saved, err error) {
 		}
 		params["cursor"] = page.NextCursor
 	}
+}
+
+// renameGrok calls a private extension of ACP. An agent of its own reaches the
+// sessions that others have open too.
+func renameGrok(_ context.Context, h Host, id string) (renaming, error) {
+	dir := h.dir("GROK_HOME", ".grok")
+	return renaming{live: LiveShown,
+		title: func(ctx context.Context) (string, error) {
+			list, err := listGrok(ctx, dir, -1)
+			i := slices.IndexFunc(list, func(s Saved) bool { return s.ID == id })
+			if err != nil {
+				return "", err
+			} else if i < 0 {
+				return "", ErrNotFound
+			}
+			return list[i].Title, nil
+		},
+		ask: func(ctx context.Context, title string) (RenameOutcome, string) {
+			client, err := startGrok(ctx, dir)
+			if err != nil {
+				return RenameRefused, err.Error()
+			}
+			defer client.Close()
+			err = client.Call("_x.ai/session/rename", map[string]any{"sessionId": id, "title": title}, &struct{}{})
+			rejection, rejected := errors.AsType[*jsonrpc.Rejection](err)
+			switch {
+			case err == nil:
+				return RenameDone, ""
+			case !rejected:
+				return RenameUnconfirmed, err.Error()
+			}
+			reason := fmt.Sprintf("%s %s", rejection.Message, rejection.Data)
+			// Grok Build answers a title that is too long with the same code as
+			// parameters that it does not know.
+			if strings.Contains(string(rejection.Data), "title too l") {
+				return RenameRefused, reason
+			}
+			return RenameUnsupported, "this Grok Build does not take the private request _x.ai/session/rename as APK sends it: " + reason
+		},
+	}, nil
 }

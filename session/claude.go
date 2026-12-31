@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"time"
 
+	"github.com/undervoke/agent-protocol-kit/internal/claude"
 	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
@@ -118,4 +120,66 @@ func usageClaude(_ context.Context, h Host, id string) (reading, error) {
 	}
 	return reading{Model: kept.Model, Used: kept.Used, UsedSource: SourceProvider, Window: kept.Window, CompactWindow: kept.CompactWindow,
 		CompactsAt: kept.CompactsAt, StartSource: SourceReported, AutoCompact: automatic(kept.AutoCompact), MeasuredAt: changed(path)}, nil
+}
+
+// renameClaude leaves an open session to the process that has it, which would
+// keep the earlier title if another one renamed it.
+func renameClaude(ctx context.Context, h Host, id string) (renaming, error) {
+	running, err := runningClaude(ctx, h)
+	if err != nil {
+		return renaming{}, err
+	}
+	open := slices.ContainsFunc(running, func(p Process) bool { return p.ID == id })
+	root := h.dir("CLAUDE_CONFIG_DIR", ".claude")
+	r := renaming{live: LiveShown, title: func(ctx context.Context) (string, error) {
+		t, err := readClaude(ctx, root, id, "")
+		if open && errors.Is(err, ErrNotFound) {
+			return "", nil // nothing was said in it yet
+		} else if err != nil {
+			return "", err
+		}
+		return t.Title, nil
+	}}
+	if open {
+		r.ask = func(ctx context.Context, title string) (RenameOutcome, string) {
+			return askClaude(ctx, filepath.Join(root, "apk", "rename"), id, title)
+		}
+		return r, nil
+	}
+	r.ask = func(ctx context.Context, title string) (RenameOutcome, string) {
+		return renameSavedClaude(ctx, h, id, title)
+	}
+	return r, nil
+}
+
+// renameSavedClaude resumes the session without input, so that Claude Code gives
+// it its name and ends. The safe mode leaves out the hooks and plugins of the
+// user.
+func renameSavedClaude(ctx context.Context, h Host, id, title string) (RenameOutcome, string) {
+	cmd := exec.CommandContext(ctx, "claude", "--safe-mode", "-p", "--resume", id, "--name="+title,
+		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose")
+	cmd.Env = append(os.Environ(), "HOME="+h.env("HOME"), "CLAUDE_CONFIG_DIR="+h.env("CLAUDE_CONFIG_DIR"))
+	_, outcome, reason := ran(ctx, cmd)
+	return outcome, reason
+}
+
+// askClaude has the plugin in message/claude rename the session of its process.
+func askClaude(ctx context.Context, dir, session, title string) (RenameOutcome, string) {
+	id := host.UUID()
+	switch taken, err := claude.Ask(ctx, dir, session, id, map[string]any{"title": title}); {
+	case err != nil && !taken:
+		return RenameRefused, err.Error()
+	case err != nil:
+		return RenameUnconfirmed, err.Error()
+	case !taken:
+		return RenameUnsupported, "the session is open without the current plugin of message.ClaudeCompactor"
+	}
+	var answer struct {
+		Outcome RenameOutcome
+		Reason  string
+	}
+	if err := claude.Answer(ctx, dir, session, id, &answer); err != nil {
+		return RenameUnconfirmed, "Claude Code renames the session when its turn ends: " + err.Error()
+	}
+	return answer.Outcome, answer.Reason
 }

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,8 @@ import (
 	"io"
 	"io/fs"
 	"net"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -165,4 +168,98 @@ func usagePi(ctx context.Context, h Host, id string) (reading, error) {
 		}
 	}
 	return reading{}, err
+}
+
+// renamePi asks the receivers of an open session. A session that none has open
+// is renamed by a Pi of its own.
+func renamePi(ctx context.Context, h Host, id string) (renaming, error) {
+	receivers, err := h.piReceivers(id + ".")
+	if err != nil {
+		return renaming{}, err
+	}
+	var sockets []string
+	for _, receiver := range receivers {
+		var c Connection
+		if receiver.Session != id {
+			continue
+		}
+		switch c.dial(ctx, receiver.Socket); c.State {
+		case Connectable:
+			sockets = append(sockets, receiver.Socket)
+		case Unknown:
+			return renaming{}, noRoute("the receiver of the session does not answer: " + c.Reason)
+		}
+	}
+	store, err := h.Store(Pi)
+	if err != nil {
+		return renaming{}, err
+	}
+	if len(sockets) > 0 {
+		return renamePiOpen(store.Dir, id, sockets), nil
+	}
+	return renamePiSaved(ctx, h, store.Dir, id)
+}
+
+func renamePiSaved(ctx context.Context, h Host, dir, id string) (renaming, error) {
+	saved, err := readPi(ctx, dir, id, "")
+	if err != nil {
+		return renaming{}, err
+	}
+	if _, err := os.Stat(saved.CWD); err != nil {
+		return renaming{}, noRoute("Pi opens a saved session only in its directory: " + err.Error())
+	}
+	return renaming{live: LiveUnknown,
+		title: func(ctx context.Context) (string, error) {
+			t, err := readPi(ctx, dir, id, saved.Path)
+			if err != nil {
+				return "", err
+			}
+			return t.Title, nil
+		},
+		ask: func(ctx context.Context, title string) (RenameOutcome, string) {
+			cmd := exec.CommandContext(ctx, "pi", "--mode", "rpc", "--session", saved.Path, "--offline", "--no-approve", "--no-extensions",
+				"--no-mcp", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files")
+			cmd.Dir = saved.CWD
+			cmd.Env = append(os.Environ(), "HOME="+h.env("HOME"), "PI_CODING_AGENT_DIR="+h.dir("PI_CODING_AGENT_DIR", ".pi/agent"))
+			cmd.Stdin = bytes.NewReader(append(encode(map[string]string{"type": "set_session_name", "name": title}), '\n'))
+			output, outcome, reason := ran(ctx, cmd)
+			if outcome == RenameDone && !bytes.Contains(output, []byte(`"command":"set_session_name","success":true`)) {
+				return RenameRefused, strings.TrimSpace(string(output))
+			}
+			return outcome, reason
+		},
+	}, nil
+}
+
+// renamePiOpen asks every process that has the session open, because each keeps
+// a title of its own. Pi saves none before the first answer of the model.
+func renamePiOpen(dir, id string, sockets []string) renaming {
+	var told string
+	return renaming{live: LiveShown,
+		title: func(ctx context.Context) (string, error) {
+			t, err := readPi(ctx, dir, id, "")
+			if told != "" || errors.Is(err, ErrNotFound) {
+				return told, nil
+			} else if err != nil {
+				return "", err
+			}
+			return t.Title, nil
+		},
+		ask: func(ctx context.Context, title string) (RenameOutcome, string) {
+			question := string(encode(map[string]any{"query": true, "id": "", "rename": title}))
+			for _, socket := range sockets {
+				var answer struct{ Title, Error string }
+				switch err := askPi(ctx, socket, question, &answer); {
+				case err != nil:
+					return RenameUnconfirmed, err.Error()
+				case answer.Error != "":
+					return RenameRefused, answer.Error
+				case answer.Title == "":
+					return RenameUnsupported, "the installed receiver extension predates renaming; install the current message.PiReceiver"
+				}
+				told = answer.Title
+			}
+			return RenameDone, ""
+		},
+	}
 }

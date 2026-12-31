@@ -140,6 +140,35 @@ export function contextUsage({ harness, session_id }: Identity, { env = process.
   return call("session.contextUsage", { env, identity: { harness, session_id } }, { signal });
 }
 
+/** What became of one `rename` request. */
+export interface Renamed {
+  surface: Surface;
+  /**
+   * `refused`: the harness did not take the title. `unsupported`: APK has no route to rename this
+   * session as it is. `unconfirmed`: the harness can have renamed the session, or still do it.
+   */
+  outcome: "renamed" | "refused" | "unsupported" | "unconfirmed";
+  /** The one that the harness has after the request, which can differ from what was asked for. */
+  title?: string;
+  /**
+   * Whether every process that has the session open, if one has, goes by the new title without
+   * opening the session again. Set when the outcome is `renamed`.
+   */
+  live?: "shown" | "unknown";
+  /** Why the outcome is not `renamed`. */
+  reason?: string;
+}
+
+/**
+ * Gives an open or saved session the title that its user would give it, without a model call. The
+ * title is put on one line, and a blank one is rejected. Pass a signal with a time limit: Claude
+ * Code renames an open session when its turn ends. A rejection means that nothing was asked, except
+ * after the signal aborts.
+ */
+export function rename({ harness, session_id }: Identity, title: string, { env = process.env, signal }: HostOptions = {}): Promise<Renamed> {
+  return call("session.rename", { env, identity: { harness, session_id }, title }, { signal });
+}
+
 /** Reports what a surface supports. Without a version of the harness, no version is checked. */
 export function capabilities(surface: Surface, version?: string): Promise<Capability[]> {
   return call("session.capabilities", { surface, version });

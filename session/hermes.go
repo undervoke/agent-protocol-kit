@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -159,4 +160,36 @@ func listHermes(ctx context.Context, dir string, limit int) ([]Saved, error) {
 		list = append(list, Saved{Identity: Identity{ID: r.text("id")}, Path: path, Title: r.text("title"), CWD: r.text("cwd"), UpdatedAt: time.UnixMilli(r.integer("at")).UTC()})
 	}
 	return list, err
+}
+
+// renameHermes runs the command of Hermes, which works on open and saved sessions
+// and without a gateway. Through the gateway it would have to join the session,
+// which opens a saved one and runs hooks, and would learn less about a refusal.
+func renameHermes(_ context.Context, h Host, id string) (renaming, error) {
+	home := h.dir("HERMES_HOME", ".hermes")
+	return renaming{live: LiveShown,
+		title: func(ctx context.Context) (string, error) {
+			db, err := openDatabase(filepath.Join(home, "state.db"))
+			if errors.Is(err, os.ErrNotExist) {
+				return "", ErrNotFound
+			} else if err != nil {
+				return "", err
+			}
+			defer db.Close()
+			// The command also takes the beginning of an ID.
+			rows, err := query(ctx, db, "SELECT title FROM sessions WHERE id = ?", id)
+			if err != nil {
+				return "", err
+			} else if len(rows) == 0 {
+				return "", ErrNotFound
+			}
+			return rows[0].text("title"), nil
+		},
+		ask: func(ctx context.Context, title string) (RenameOutcome, string) {
+			cmd := exec.CommandContext(ctx, "hermes", "sessions", "rename", id, "--", title)
+			cmd.Env = append(os.Environ(), "HOME="+h.env("HOME"), "HERMES_HOME="+home)
+			_, outcome, reason := ran(ctx, cmd)
+			return outcome, reason
+		},
+	}, nil
 }

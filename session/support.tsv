@@ -791,3 +791,27 @@ context_usage	compacts_at	antigravity-acp	unsupported	""	""	""
 context_usage	compacts_at	claude-stream-json	unsupported	""	""	""
 context_usage	compacts_at	pi-rpc	unsupported	""	""	""
 context_usage	compacts_at	grok-acp	unsupported	""	""	""
+session_rename	open	opencode	native	2.5.1	ci	by an experimental route of the background service, which a --standalone server does not register with
+session_rename	open	antigravity-cli	native	1.6.6	1.6.6	by the undocumented private RPC UpdateConversationAnnotations of the agy process that has the conversation open; an agy that does not take it reads as unsupported, and so does every one on Linux, which publishes no address; agy shows no title in the terminal
+session_rename	open	claude-code	adapter	2.1.358	ci	needs the current plugin of message.ClaudeCompactor, which runs /rename when the turn ends; a session without it reads as unsupported
+session_rename	open	codex-desktop	native	""	0.180.0-alpha.5.1	by an App Server of its own; checked with the bundled CLI, not Codex Desktop, so whether an open window shows the title is unknown
+session_rename	open	pi	adapter	1.11.0	ci	needs the current message.PiReceiver; an earlier one reads as unsupported, and a session without any is renamed as a saved one, whose terminal keeps the earlier title
+session_rename	open	grok-cli	native	2.0.25	ci	by the undocumented private request _x.ai/session/rename; a Grok Build that does not take it reads as unsupported; at most 100 characters
+session_rename	open	hermes	native	1.1.0	ci	by hermes sessions rename; at most 100 characters, and no title that another session has; the classic terminal shows it when it next draws its status bar, as on a key press
+session_rename	open	cursor-sdk	unsupported	""	""	the SDK takes a name only when it creates an agent
+session_rename	open	antigravity-acp	unsupported	""	""	agy renames only a conversation that an interactive agy has open
+session_rename	open	claude-stream-json	unsupported	""	""	the plugin of message.ClaudeCompactor runs only in interactive sessions
+session_rename	open	pi-rpc	adapter	1.11.0	""	as pi
+session_rename	open	grok-acp	native	2.0.25	2.0.25	as grok-cli
+session_rename	saved	opencode	native	2.5.1	ci	as open; the background service has to run
+session_rename	saved	antigravity-cli	unsupported	""	""	agy renames only a conversation that it has open
+session_rename	saved	claude-code	native	2.1.358	ci	by claude --resume with --name and without input, in safe mode, so that no hook of the user runs
+session_rename	saved	codex-desktop	native	""	0.180.0-alpha.5.1	checked with the bundled CLI, not Codex Desktop
+session_rename	saved	pi	native	1.11.0	ci	by an RPC process without extensions; the directory of the session has to exist
+session_rename	saved	grok-cli	native	2.0.25	ci	as open
+session_rename	saved	hermes	native	1.1.0	ci	as open
+session_rename	saved	cursor-sdk	unsupported	""	""	the SDK takes a name only when it creates an agent
+session_rename	saved	antigravity-acp	unsupported	""	""	as antigravity-cli
+session_rename	saved	claude-stream-json	native	2.1.358	""	the files are those of claude-code, which the case ran on
+session_rename	saved	pi-rpc	native	1.11.0	""	the files are those of pi, which the case ran on
+session_rename	saved	grok-acp	native	2.0.25	""	the store is that of grok-cli, which the case ran on

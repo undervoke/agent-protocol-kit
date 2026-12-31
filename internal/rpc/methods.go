@@ -53,6 +53,13 @@ var methods = map[string]func(call, json.RawMessage) (any, error){
 	}) (any, error) {
 		return p.Env.host().ContextUsage(c, p.Identity)
 	}),
+	"session.rename": method(func(c call, p struct {
+		Env      environment
+		Identity session.Identity
+		Title    string
+	}) (any, error) {
+		return p.Env.host().Rename(c, p.Identity, p.Title)
+	}),
 	"session.capabilities": method(func(_ call, p struct {
 		Surface session.Surface
 		Version string
