@@ -623,6 +623,30 @@ tool_permission	rest	antigravity-acp	adapter	""	ci	""
 tool_permission	rest	claude-stream-json	adapter	""	ci	""
 tool_permission	rest	pi-rpc	adapter	""	ci	""
 tool_permission	rest	grok-acp	adapter	""	ci	""
+auto_approve	setting	opencode	native	""	ci	asks nothing by default but before reading .env files
+auto_approve	setting	antigravity-cli	native	""	1.6.6	""
+auto_approve	setting	claude-code	native	""	2.1.358	the files of a project cannot set it; the user accepts a warning first
+auto_approve	setting	codex-desktop	native	""	0.180.0-alpha.5.1	checked with the bundled CLI, not Codex Desktop
+auto_approve	setting	pi	native	""	1.11.0	the harness never asks
+auto_approve	setting	grok-cli	native	""	2.0.25	only the config.toml of the user can set it
+auto_approve	setting	hermes	native	""	ci	""
+auto_approve	setting	cursor-sdk	native	""	""	local agents only; the SDK asks nothing by default; documented
+auto_approve	setting	antigravity-acp	native	""	ci	""
+auto_approve	setting	claude-stream-json	native	""	ci	the files of a project cannot set it
+auto_approve	setting	pi-rpc	native	""	ci	the harness never asks
+auto_approve	setting	grok-acp	native	""	ci	only the config.toml of the user can set it
+auto_approve	launch	opencode	native	""	ci	opencode and opencode run only
+auto_approve	launch	antigravity-cli	native	""	1.6.6	""
+auto_approve	launch	claude-code	native	""	2.1.358	the user accepts a warning first
+auto_approve	launch	codex-desktop	unsupported	""	""	only as a setting that stays
+auto_approve	launch	pi	native	""	1.11.0	the harness never asks
+auto_approve	launch	grok-cli	native	""	2.0.25	""
+auto_approve	launch	hermes	native	""	ci	""
+auto_approve	launch	cursor-sdk	native	""	""	local agents only; the SDK asks nothing by default; documented
+auto_approve	launch	antigravity-acp	native	""	ci	""
+auto_approve	launch	claude-stream-json	native	""	ci	""
+auto_approve	launch	pi-rpc	native	""	ci	the harness never asks
+auto_approve	launch	grok-acp	native	""	ci	""
 model_catalog	list	opencode	native	""	ci	"can lack the models of a catalog that OpenCode has not downloaded yet, as ""opencode models"" can; notes in the database of the user that the directory was opened"
 model_catalog	list	antigravity-cli	native	""	ci	"reads ""agy models""; the efforts of a model without one in its name are unknown"
 model_catalog	list	claude-code	native	""	2.1.353	the models of the picker; any other one has to be named with --model in the query

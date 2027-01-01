@@ -1,4 +1,4 @@
-/** Names tools the same way on every harness, and converts what to hide, show, allow, ask about or deny, and whether subagents are on. */
+/** Names tools the same way on every harness, and converts what to hide, show, allow, ask about or deny, whether subagents are on, and how calls run without asking. */
 import { call } from "./rpc.js";
 import type { Surface } from "./session.js";
 import type { Roots, Scope } from "./skill.js";
@@ -154,6 +154,24 @@ export interface SubagentPlan {
   limits?: string[];
 }
 
+/** How a surface can run tool calls without asking. */
+export interface ApprovalPlan {
+  settings?: Setting[];
+  /** Options to launch with. */
+  args?: string[];
+  /** What makes the harness honor the request. Missing means nothing does, and `limits` tells why. */
+  mechanism?: string;
+  /**
+   * What the plan gives a session. `under` takes it, with what else the caller
+   * launches with, to tell what an `ask` comes to.
+   */
+  condition?: Condition;
+  /** Conditions the caller has to meet. */
+  needs?: string[];
+  /** What is still asked about or refused. */
+  limits?: string[];
+}
+
 /** What the entry of a server says. It is what is saved, not whether the server runs. */
 export interface Toggle {
   /**
@@ -276,6 +294,17 @@ export function readToggle(surface: Surface, scope: Scope, entry: unknown): Prom
  */
 export function switchSubagents(surface: Surface, state: "enabled" | "disabled", options: { launch?: boolean } = {}): Promise<SubagentPlan> {
   return call("tool.switchSubagents", { surface, state, launch: options.launch });
+}
+
+/**
+ * Plans how calls that no rule or hook holds run without asking, while what a
+ * rule denies stays denied, for one launch or with what stays until it is
+ * changed. It leaves trust and warnings to the user. A plan with a `mechanism`
+ * but no `settings` or `args` has nothing to change. A launch that cannot
+ * override what stays gets a plan without a `mechanism`.
+ */
+export function autoApprove(surface: Surface, options: { launch?: boolean } = {}): Promise<ApprovalPlan> {
+  return call("tool.autoApprove", { surface, launch: options.launch });
 }
 
 export function permit(surface: Surface, rules: Rule[], servers?: Server[]): Promise<Plan> {
