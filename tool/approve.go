@@ -14,8 +14,8 @@ const (
 	// ApprovalAuto requests native risk review. The harness decides which calls
 	// to review and can still ask the user or refuse a call.
 	ApprovalAuto ApprovalMode = "auto"
-	// ApprovalBypass skips ordinary approvals where the harness can.
-	ApprovalBypass ApprovalMode = "bypass"
+	// ApprovalDangerousBypass skips ordinary approvals where the harness can.
+	ApprovalDangerousBypass ApprovalMode = "dangerous_bypass"
 )
 
 // ApprovalPlan is how a surface can run tool calls in an ApprovalMode.
@@ -46,7 +46,7 @@ func AutoApprove(surface session.Surface, mode ApprovalMode, launch bool) (Appro
 	// Without this, a missing or misspelled mode finds no planner and returns a
 	// plan that looks unsupported. Delete when ApprovalMode is no longer a string.
 	if planners == nil {
-		return ApprovalPlan{}, fmt.Errorf("approval mode: %q is neither auto nor bypass", mode)
+		return ApprovalPlan{}, fmt.Errorf("approval mode: %q is neither auto nor dangerous_bypass", mode)
 	}
 	var plan ApprovalPlan
 	if planner := planners[surface.Harness()]; planner != nil {
@@ -99,8 +99,8 @@ func grokApproval(surface session.Surface, launch bool, mode, setting string) Ap
 type approvalPlanners map[string]func(surface session.Surface, launch bool) ApprovalPlan
 
 var approvers = map[ApprovalMode]approvalPlanners{
-	ApprovalAuto:   reviewers,
-	ApprovalBypass: bypasses,
+	ApprovalAuto:            reviewers,
+	ApprovalDangerousBypass: bypasses,
 }
 
 var bypasses = approvalPlanners{

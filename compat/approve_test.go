@@ -49,7 +49,7 @@ func TestClaudeApproval(t *testing.T) {
 	eachWay(t, func(t *testing.T, launch bool) {
 		r := claudeRig(t)
 		r.writeJSON(".claude/settings.json", map[string]any{})
-		args := r.approve(session.ClaudeStreamJSON, tool.ApprovalBypass, launch, claudeTool, claudeTool("echo x > wrote"))
+		args := r.approve(session.ClaudeStreamJSON, tool.ApprovalDangerousBypass, launch, claudeTool, claudeTool("echo x > wrote"))
 		r.prompt(claudeStream(r, append([]string{"--permission-prompt-tool", "stdio"}, args...)...))
 		r.unasked(r.wrote)
 	})
@@ -57,14 +57,14 @@ func TestClaudeApproval(t *testing.T) {
 
 func TestPiRPCApproval(t *testing.T) {
 	r := piRig(t)
-	args := r.approve(session.PiRPC, tool.ApprovalBypass, true, piTool, piTool("echo x > wrote"))
+	args := r.approve(session.PiRPC, tool.ApprovalDangerousBypass, true, piTool, piTool("echo x > wrote"))
 	r.prompt(piRPC(r, args...))
 	r.unasked(r.wrote)
 }
 
 func TestOpenCodeApproval(t *testing.T) {
 	r := openCodeRig(t)
-	r.approve(session.OpenCode, tool.ApprovalBypass, false, openCodeTool, openCodeTool("echo x > wrote"))
+	r.approve(session.OpenCode, tool.ApprovalDangerousBypass, false, openCodeTool, openCodeTool("echo x > wrote"))
 	r.once("opencode", "run", "--standalone", "OPEN-0")
 	r.unasked(r.wrote)
 }
@@ -73,7 +73,7 @@ func TestOpenCodeApproval(t *testing.T) {
 func TestOpenCodeLaunchApproval(t *testing.T) {
 	r := openCodeRig(t)
 	r.write("work/.env", "FROM-ENV")
-	args := r.approve(session.OpenCode, tool.ApprovalBypass, true, openCodeTool, reply{Tool: "read", Args: map[string]any{"path": r.work + "/.env"}})
+	args := r.approve(session.OpenCode, tool.ApprovalDangerousBypass, true, openCodeTool, reply{Tool: "read", Args: map[string]any{"path": r.work + "/.env"}})
 	r.once("opencode", append([]string{"run", "--standalone", "OPEN-0"}, args...)...)
 	r.unasked(func() bool { return r.m.has(1, "FROM-ENV") })
 }
@@ -82,7 +82,7 @@ func TestOpenCodeLaunchApproval(t *testing.T) {
 func TestCodexApproval(t *testing.T) {
 	r := codexRig(t)
 	r.toml(".codex/config.toml", "on-request", "approval_policy")
-	r.approve(session.CodexDesktop, tool.ApprovalBypass, false, codexTool, reply{Tool: "beta_tool", Namespace: "mcp__my_marks"})
+	r.approve(session.CodexDesktop, tool.ApprovalDangerousBypass, false, codexTool, reply{Tool: "beta_tool", Namespace: "mcp__my_marks"})
 	r.registerTOML(".codex/config.toml")
 	r.codexServer(map[string]any{})
 	r.unasked(func() bool { return r.exists("ran-beta-tool") })
@@ -91,7 +91,7 @@ func TestCodexApproval(t *testing.T) {
 func TestGrokACPApproval(t *testing.T) {
 	eachWay(t, func(t *testing.T, launch bool) {
 		r := grokRig(t)
-		args := r.approve(session.GrokACP, tool.ApprovalBypass, launch, grokTool, grokTool("echo x > wrote"))
+		args := r.approve(session.GrokACP, tool.ApprovalDangerousBypass, launch, grokTool, grokTool("echo x > wrote"))
 		r.prompt(grokACP(r, args...))
 		r.unasked(r.wrote)
 	})
@@ -101,7 +101,7 @@ func TestAntigravityACPApproval(t *testing.T) {
 	eachWay(t, func(t *testing.T, launch bool) {
 		r := agyRig(t)
 		r.merge(".gemini/antigravity-cli/settings.json", "request-review", "toolPermission")
-		args := r.approve(session.AntigravityACP, tool.ApprovalBypass, launch, agyTool, agyTool("echo x > wrote"))
+		args := r.approve(session.AntigravityACP, tool.ApprovalDangerousBypass, launch, agyTool, agyTool("echo x > wrote"))
 		r.prompt(r.acp(session.AntigravityACP, nil, "agy", append([]string{"acp"}, args...)...))
 		r.unasked(r.wrote)
 	})
@@ -111,7 +111,7 @@ func TestHermesApproval(t *testing.T) {
 	eachWay(t, func(t *testing.T, launch bool) {
 		r := hermesRig(t)
 		r.write("work/gone/file", "")
-		args := r.approve(session.Hermes, tool.ApprovalBypass, launch, hermesTool, hermesTool("rm -rf gone"))
+		args := r.approve(session.Hermes, tool.ApprovalDangerousBypass, launch, hermesTool, hermesTool("rm -rf gone"))
 		r.approveHermes()
 		r.send(startHermes(r, append([]string{"--tui"}, args...)...), "OPEN-0")
 		r.unasked(func() bool { return !r.exists("work/gone") })
@@ -121,7 +121,7 @@ func TestHermesApproval(t *testing.T) {
 // reviewed checks that the harness had the first call reviewed before it ran. A
 // case starts where the call would be asked about or run without a review. An
 // option or value that a harness renamed leaves it there, and one that APK mixes
-// up with those of ApprovalBypass runs what the caller wanted reviewed. Delete
+// up with those of ApprovalDangerousBypass runs what the caller wanted reviewed. Delete
 // with ApprovalAuto.
 func (r *rig) reviewed(ran func() bool) {
 	r.t.Helper()

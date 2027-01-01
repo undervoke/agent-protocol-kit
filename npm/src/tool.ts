@@ -299,12 +299,12 @@ export function switchSubagents(surface: Surface, state: "enabled" | "disabled",
 /**
  * Plans approval for one launch or as a persistent setting. `auto` requests the
  * harness's own risk review; the harness decides what to review and may still
- * prompt or refuse. `bypass` skips ordinary approvals where possible. Both
+ * prompt or refuse. `dangerous_bypass` skips ordinary approvals where possible. Both
  * preserve explicit denials and leave trust and warnings to the user.
  * A missing `mechanism` means the request is unsupported; `limits` explains why.
  * A `mechanism` without `settings` or `args` means nothing needs changing.
  */
-export function autoApprove(surface: Surface, mode: "auto" | "bypass", options: { launch?: boolean } = {}): Promise<ApprovalPlan> {
+export function autoApprove(surface: Surface, mode: "auto" | "dangerous_bypass", options: { launch?: boolean } = {}): Promise<ApprovalPlan> {
   return call("tool.autoApprove", { surface, mode, launch: options.launch });
 }
 
