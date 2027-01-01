@@ -236,7 +236,7 @@ func (r *rig) enforced() {
 
 func TestClaudeStreamPermission(t *testing.T) {
 	r := claudeRig(t)
-	args := r.permissions(session.ClaudeStreamJSON, claudeTool, tool.Condition{"permission_mode": "default", "prompt_tool": "stdio", "sandbox": "off"})
+	args := r.permissions(session.ClaudeStreamJSON, claudeTool, tool.Condition{"permission_mode": "default", "prompt_tool": "stdio", "sandbox": "off", "denyInsteadOfPrompting": "false"})
 	r.prompt(claudeStream(r, append([]string{"--permission-prompt-tool", "stdio"}, args...)...))
 	r.enforced()
 }

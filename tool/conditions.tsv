@@ -3,7 +3,9 @@ allow	command,shell,mcp,read,write,edit,hook	opencode	""	run	2.5.1	""
 allow	*	opencode	""	run	""	documented
 allow	command,mcp,read,write,edit,hook	antigravity-cli	toolPermission=request-review|proceed-in-sandbox|always-proceed;agentMode=|accept-edits|plan	run	1.6.1	""
 allow	shell	antigravity-cli	agentMode=|accept-edits|plan	run	1.6.1	""
-allow	command,mcp,read,write,edit,hook	antigravity-cli	toolPermission=strict;agentMode=|accept-edits|plan	prompt	1.6.1	""
+allow	command,mcp,read,write,edit,hook	antigravity-cli	client=tui;toolPermission=strict;agentMode=|accept-edits|plan	prompt	1.6.1	""
+allow	command,mcp,read,write,hook	antigravity-cli	client=run;toolPermission=strict;agentMode=|accept-edits|plan	reject	1.6.6	""
+allow	edit	antigravity-cli	client=run;toolPermission=strict;agentMode=|accept-edits|plan	reject	""	documented
 allow	command,shell,mcp,read,write,edit,hook	antigravity-cli	agentMode=auto	unknown	""	a check of the mode, which a session without agentMode runs in too where the account has it
 allow	read	claude-code	""	run	2.1.353	""
 allow	command	claude-code	permission_mode=default|manual|acceptEdits|bypassPermissions|dontAsk	run	2.1.353	""
@@ -14,7 +16,9 @@ allow	shell	claude-code	permission_mode=plan	unknown	""	whether the account has 
 allow	subagent	claude-code	permission_mode=default|manual|acceptEdits|bypassPermissions|dontAsk	run	""	documented
 allow	subagent	claude-code	permission_mode=auto	review	""	auto mode sets aside a rule for the whole tool and leaves the call to its classifier
 allow	mcp,write,edit	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|dontAsk	run	2.1.353	""
-allow	mcp,write,edit	claude-code	permission_mode=plan	prompt	2.1.353	""
+allow	mcp,write,edit	claude-code	permission_mode=plan;client=tui;denyInsteadOfPrompting=false	prompt	2.1.353	""
+allow	mcp,write,edit	claude-code	permission_mode=plan;client=run	reject	2.1.358	""
+allow	mcp,write,edit	claude-code	permission_mode=plan;client=tui;denyInsteadOfPrompting=true	reject	""	documented
 allow	*	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|dontAsk	run	""	documented
 allow	hook	claude-code	permission_mode=default|manual|acceptEdits|bypassPermissions|dontAsk	run	2.1.353	""
 allow	hook	claude-code	permission_mode=auto	unknown	""	a check where the classifier of auto mode works
@@ -40,7 +44,8 @@ allow	shell	claude-stream-json	permission_mode=plan	unknown	""	whether the accou
 allow	subagent	claude-stream-json	permission_mode=default|manual|acceptEdits|bypassPermissions|dontAsk	run	""	documented
 allow	subagent	claude-stream-json	permission_mode=auto	review	""	auto mode sets aside a rule for the whole tool and leaves the call to its classifier
 allow	mcp,write,edit	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|dontAsk	run	2.1.353	""
-allow	mcp,write,edit	claude-stream-json	permission_mode=plan;prompt_tool=stdio	prompt	2.1.353	""
+allow	mcp,write,edit	claude-stream-json	permission_mode=plan;prompt_tool=stdio;denyInsteadOfPrompting=false	prompt	2.1.353	""
+allow	mcp,write,edit	claude-stream-json	permission_mode=plan;prompt_tool=stdio;denyInsteadOfPrompting=true	reject	2.1.358	""
 allow	mcp,write,edit	claude-stream-json	permission_mode=plan;prompt_tool=none	reject	2.1.353	""
 allow	*	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|dontAsk	run	""	documented
 allow	hook	claude-stream-json	permission_mode=default|manual|acceptEdits|bypassPermissions|dontAsk	run	2.1.353	""
@@ -62,39 +67,67 @@ ask	*	opencode	client=mini|api	prompt	""	documented
 ask	*	opencode	client=tui;auto=false	prompt	""	documented
 ask	*	opencode	client=run;auto=false	reject	""	documented
 ask	*	opencode	client=tui|run;auto=true	run	""	documented
-ask	command,shell,mcp,read,write,edit,hook	antigravity-cli	toolPermission=request-review|proceed-in-sandbox|strict;agentMode=|accept-edits|plan	prompt	1.6.1	""
+ask	command,shell,mcp,read,write,edit,hook	antigravity-cli	client=tui;toolPermission=request-review|proceed-in-sandbox|strict;agentMode=|accept-edits|plan	prompt	1.6.1	""
+ask	command,shell,mcp,read,write,hook	antigravity-cli	client=run;toolPermission=request-review|proceed-in-sandbox|strict;agentMode=|accept-edits|plan	reject	1.6.6	""
+ask	edit	antigravity-cli	client=run;toolPermission=request-review|proceed-in-sandbox|strict;agentMode=|accept-edits|plan	reject	""	documented
 ask	command,shell,mcp,read,write,edit,hook	antigravity-cli	toolPermission=always-proceed;agentMode=|accept-edits|plan	run	1.6.1	""
 ask	command,shell,mcp,read,write,edit,hook	antigravity-cli	agentMode=auto	unknown	""	a check of the mode, which a session without agentMode runs in too where the account has it
-ask	command,mcp,read,write,edit	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan	prompt	2.1.353	""
+ask	command,mcp,read,write,edit	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;client=tui;denyInsteadOfPrompting=false	prompt	2.1.353	""
+ask	command,mcp,read,write,edit	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;client=run	reject	2.1.358	""
+ask	command	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;client=tui;denyInsteadOfPrompting=true	reject	2.1.358	""
+ask	mcp,read,write,edit	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;client=tui;denyInsteadOfPrompting=true	reject	""	documented
 ask	command,mcp,read,write,edit	claude-code	permission_mode=dontAsk	reject	2.1.353	""
-ask	*	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan	prompt	""	documented
+ask	*	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;client=tui;denyInsteadOfPrompting=false	prompt	""	documented
+ask	*	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;client=run	reject	""	documented
+ask	*	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;client=tui;denyInsteadOfPrompting=true	reject	""	documented
 ask	*	claude-code	permission_mode=dontAsk	reject	""	documented
-ask	shell	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;sandbox=off	prompt	2.1.353	""
+ask	shell	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;sandbox=off;client=tui;denyInsteadOfPrompting=false	prompt	2.1.353	""
+ask	shell	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;sandbox=off;client=run	reject	2.1.358	""
+ask	shell	claude-code	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;sandbox=off;client=tui;denyInsteadOfPrompting=true	reject	""	documented
 ask	shell	claude-code	permission_mode=dontAsk;sandbox=off	reject	2.1.353	""
 ask	shell	claude-code	permission_mode=default|manual|bypassPermissions;sandbox=auto-allow	run	2.1.353	a sandboxed command skips a rule for the whole shell, but not one for a command
-ask	hook	claude-code	""	prompt	2.1.353	""
+ask	hook	claude-code	client=tui;denyInsteadOfPrompting=false	prompt	2.1.353	""
+ask	hook	claude-code	client=run	reject	2.1.358	""
+ask	hook	claude-code	client=tui;denyInsteadOfPrompting=true	reject	2.1.358	""
 ask	command	codex-desktop	approval_policy=on-request;approvals_reviewer=user	prompt	0.179.0-alpha.5.1	""
 ask	command	codex-desktop	approval_policy=on-request;approvals_reviewer=auto_review	review	0.179.0-alpha.5.1	""
 ask	command	codex-desktop	approval_policy=granular;granular.rules=true;approvals_reviewer=user	prompt	0.179.0-alpha.5.1	""
 ask	command	codex-desktop	approval_policy=granular;granular.rules=true;approvals_reviewer=auto_review	review	0.179.0-alpha.5.1	""
 ask	command	codex-desktop	approval_policy=granular;granular.rules=false	reject	0.179.0-alpha.5.1	""
-ask	command,mcp	codex-desktop	approval_policy=untrusted	prompt	0.179.0-alpha.5.1	whatever the reviewer
+ask	command,mcp	codex-desktop	approval_policy=untrusted	prompt	0.180.0-alpha.5.1	whatever the reviewer; no longer a setting, but what a project with trust_level untrusted gets where no policy is set
 ask	command	codex-desktop	approval_policy=never	reject	0.179.0-alpha.5.1	""
 ask	mcp	codex-desktop	approval_policy=on-request|granular;approvals_reviewer=user	prompt	0.179.0-alpha.5.1	""
 ask	mcp	codex-desktop	approval_policy=on-request|granular;approvals_reviewer=auto_review	review	0.179.0-alpha.5.1	""
 ask	mcp	codex-desktop	approval_policy=never;sandbox_mode=read-only|workspace-write	reject	0.179.0-alpha.5.1	""
 ask	mcp	codex-desktop	approval_policy=never;sandbox_mode=danger-full-access	run	0.179.0-alpha.5.1	""
 ask	*	pi	""	prompt	1.10.0	""
-ask	command,shell	grok-cli	permission_mode=default|acceptEdits|plan|auto|bypassPermissions	prompt	""	documented
+ask	command	grok-cli	client=tui;permission_mode=default|bypassPermissions	prompt	2.0.25	""
+ask	command	grok-cli	client=tui;permission_mode=acceptEdits|plan|auto	prompt	""	documented
+ask	shell	grok-cli	client=tui;permission_mode=default|acceptEdits|plan|auto|bypassPermissions	prompt	""	documented
+ask	command,shell	grok-cli	client=run;permission_mode=default|acceptEdits|plan|auto|bypassPermissions	reject	2.0.25	""
 ask	mcp,read,write,edit,grep,glob,web_search,web_fetch	grok-cli	permission_mode=bypassPermissions	run	""	documented
-ask	mcp,read,grep,glob,web_search,web_fetch,subagent	grok-cli	permission_mode=default|acceptEdits|plan|auto	prompt	""	documented
-ask	write,edit	grok-cli	permission_mode=default|auto	prompt	""	documented
-ask	write,edit	grok-cli	permission_mode=acceptEdits	unknown	""	whether the file is under the working directory, where the mode runs every edit
+ask	mcp,read,grep,glob,web_search,web_fetch,subagent	grok-cli	client=tui;permission_mode=default|acceptEdits|plan|auto	prompt	""	documented
+ask	mcp	grok-cli	client=run;permission_mode=default|acceptEdits|plan|auto	reject	2.0.25	""
+ask	read,grep,glob,web_search,web_fetch,subagent	grok-cli	client=run;permission_mode=default|acceptEdits|plan|auto	reject	""	documented
+ask	write,edit	grok-cli	client=tui;permission_mode=default|auto	prompt	""	documented
+ask	write	grok-cli	client=run;permission_mode=default|auto	reject	2.0.25	""
+ask	edit	grok-cli	client=run;permission_mode=default|auto	reject	""	documented
+ask	write,edit	grok-cli	client=tui;permission_mode=acceptEdits	unknown	""	whether the file is under the working directory, where the mode runs every edit
+ask	write	grok-cli	client=run;permission_mode=acceptEdits	reject	2.0.25	""
+ask	edit	grok-cli	client=run;permission_mode=acceptEdits	reject	""	documented
 ask	write,edit	grok-cli	permission_mode=plan	unknown	""	which file it is: plan mode refuses every edit but that of a markdown file
-ask	hook	grok-cli	permission_mode=bypassPermissions	prompt	2.0.25	""
-ask	hook	grok-cli	permission_mode=default|acceptEdits	prompt	""	documented
-ask	hook	grok-cli	permission_mode=auto	prompt	""	documented; the classifier of the mode can refuse the call before
-ask	command,shell,mcp,read,write,edit,grep,glob,web_search,web_fetch,subagent,hook	grok-cli	permission_mode=dontAsk	reject	""	documented
+ask	hook	grok-cli	client=tui;permission_mode=bypassPermissions	prompt	2.0.25	""
+ask	hook	grok-cli	client=run;permission_mode=bypassPermissions	reject	2.0.25	""
+ask	hook	grok-cli	client=tui;permission_mode=default|acceptEdits	prompt	""	documented
+ask	hook	grok-cli	client=run;permission_mode=default|acceptEdits	reject	2.0.25	""
+ask	hook	grok-cli	client=tui;permission_mode=auto	prompt	""	documented; the classifier of the mode can refuse the call before
+ask	hook	grok-cli	client=run;permission_mode=auto	reject	2.0.25	""
+ask	command	grok-cli	client=tui;permission_mode=dontAsk;permission_mode.from=option|config	prompt	2.0.25	Grok Build documents a refusal
+ask	command	grok-cli	client=tui;permission_mode=dontAsk;permission_mode.from=settings	reject	2.0.25	""
+ask	shell,mcp,read,write,edit,grep,glob,web_search,web_fetch,subagent,hook	grok-cli	client=tui;permission_mode=dontAsk;permission_mode.from=option|config	unknown	""	a check of this tool: Grok Build documents a refusal but asks about a command
+ask	shell,mcp,read,write,edit,grep,glob,web_search,web_fetch,subagent,hook	grok-cli	client=tui;permission_mode=dontAsk;permission_mode.from=settings	reject	""	documented
+ask	command,shell,mcp,write,hook	grok-cli	client=run;permission_mode=dontAsk	reject	2.0.25	""
+ask	read,edit,grep,glob,web_search,web_fetch,subagent	grok-cli	client=run;permission_mode=dontAsk	reject	""	documented
 ask	hook	hermes	approvals.mode=manual|smart;yolo=false	prompt	1.1.0	""
 ask	hook	hermes	approvals.mode=off	run	1.1.0	""
 ask	hook	hermes	yolo=true	run	1.1.0	""
@@ -102,17 +135,21 @@ ask	command,shell,mcp,hook	antigravity-acp	mode=default|accept-edits|plan	prompt
 ask	read,write,edit	antigravity-acp	toolPermission=request-review|proceed-in-sandbox|strict;mode=default|accept-edits|plan	prompt	1.6.1	""
 ask	read,write,edit	antigravity-acp	toolPermission=always-proceed;mode=default|accept-edits|plan	run	1.6.1	""
 ask	command,shell,mcp,read,write,edit,hook	antigravity-acp	mode=auto	unknown	""	a check of the mode, which only some accounts are offered
-ask	command,mcp,read,write,edit	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio	prompt	2.1.353	""
+ask	command,mcp,read,write,edit	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio;denyInsteadOfPrompting=false	prompt	2.1.353	""
+ask	command,mcp,read,write,edit	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio;denyInsteadOfPrompting=true	reject	2.1.358	""
 ask	command,mcp,read,write,edit	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=none	reject	2.1.353	""
 ask	command,mcp,read,write,edit	claude-stream-json	permission_mode=dontAsk	reject	2.1.353	""
-ask	*	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio	prompt	""	documented
+ask	*	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio;denyInsteadOfPrompting=false	prompt	""	documented
+ask	*	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio;denyInsteadOfPrompting=true	reject	""	documented
 ask	*	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=none	reject	""	documented
 ask	*	claude-stream-json	permission_mode=dontAsk	reject	""	documented
-ask	shell	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio;sandbox=off	prompt	2.1.353	""
+ask	shell	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio;sandbox=off;denyInsteadOfPrompting=false	prompt	2.1.353	""
+ask	shell	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=stdio;sandbox=off;denyInsteadOfPrompting=true	reject	2.1.358	""
 ask	shell	claude-stream-json	permission_mode=default|manual|acceptEdits|auto|bypassPermissions|plan;prompt_tool=none;sandbox=off	reject	2.1.353	""
 ask	shell	claude-stream-json	permission_mode=dontAsk;sandbox=off	reject	2.1.353	""
 ask	shell	claude-stream-json	permission_mode=default|manual|bypassPermissions;sandbox=auto-allow	run	2.1.353	a sandboxed command skips a rule for the whole shell, but not one for a command
-ask	hook	claude-stream-json	prompt_tool=stdio	prompt	2.1.353	""
+ask	hook	claude-stream-json	prompt_tool=stdio;denyInsteadOfPrompting=false	prompt	2.1.353	""
+ask	hook	claude-stream-json	prompt_tool=stdio;denyInsteadOfPrompting=true	reject	2.1.358	""
 ask	hook	claude-stream-json	prompt_tool=none	reject	2.1.353	""
 ask	*	pi-rpc	""	prompt	1.10.0	""
 ask	command	grok-acp	permission_mode=default|bypassPermissions	prompt	2.0.25	""
@@ -127,4 +164,9 @@ ask	write,edit	grok-acp	permission_mode=plan	unknown	""	which file it is: plan m
 ask	hook	grok-acp	permission_mode=default|bypassPermissions	prompt	2.0.25	""
 ask	hook	grok-acp	permission_mode=acceptEdits	prompt	""	documented
 ask	hook	grok-acp	permission_mode=auto	prompt	""	documented; the classifier of the mode can refuse the call before
-ask	command,shell,mcp,read,write,edit,grep,glob,web_search,web_fetch,subagent,hook	grok-acp	permission_mode=dontAsk	reject	""	documented
+ask	command,shell,mcp,write,hook	grok-acp	permission_mode=dontAsk;permission_mode.from=option	prompt	2.0.25	Grok Build documents a refusal
+ask	command	grok-acp	permission_mode=dontAsk;permission_mode.from=config	prompt	2.0.25	Grok Build documents a refusal
+ask	shell,mcp,write,hook	grok-acp	permission_mode=dontAsk;permission_mode.from=config	unknown	""	a check of this tool: Grok Build documents a refusal but asks about a command
+ask	read,edit,grep,glob,web_search,web_fetch,subagent	grok-acp	permission_mode=dontAsk;permission_mode.from=option|config	unknown	""	a check of this tool: Grok Build documents a refusal but asks about others
+ask	command,shell,mcp,hook	grok-acp	permission_mode=dontAsk;permission_mode.from=settings	reject	2.0.25	""
+ask	write,read,edit,grep,glob,web_search,web_fetch,subagent	grok-acp	permission_mode=dontAsk;permission_mode.from=settings	reject	""	documented

@@ -29,7 +29,10 @@ const (
 // Condition is what a session is launched with that decides about calls, such
 // as {"approval_policy": "never"}. conditions.tsv has the names and values. An
 // option that sets one stands for it: --dangerously-skip-permissions is the
-// toolPermission always-proceed of Antigravity.
+// toolPermission always-proceed of Antigravity. The client is run for a run that
+// takes one prompt and answers, such as claude -p, and tui for a terminal. The
+// permission_mode.from of Grok Build is settings for a defaultMode in the files
+// of Claude Code, config for its own config.toml and option for --permission-mode.
 type Condition map[string]string
 
 // Resolution is what a rule comes to under a condition.

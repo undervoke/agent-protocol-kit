@@ -196,7 +196,11 @@ export type Result = Target & {
  * What a session is launched with that decides about calls, such as
  * `{ approval_policy: "never" }`. tool/conditions.tsv has the names and values.
  * A name that is left out can have any value, also where the harness has a
- * default. The `agentMode` "" of Antigravity CLI is a value.
+ * default. The `agentMode` "" of Antigravity CLI is a value. The `client` is
+ * `run` for a run that takes one prompt and answers, such as `claude -p`, and
+ * `tui` for a terminal. The `permission_mode.from` of Grok Build is `settings`
+ * for a `defaultMode` in the files of Claude Code, `config` for its own
+ * config.toml and `option` for `--permission-mode`.
  */
 export type Condition = Record<string, string>;
 
