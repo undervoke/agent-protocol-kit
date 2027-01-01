@@ -184,7 +184,7 @@ func (p *planner) codexServer(r Rule) Result {
 // pi only selects tools. It has no permissions, so nothing asks before a call.
 func (p *planner) pi(r Rule) Result {
 	if r.Effect == Allow {
-		return Result{Mechanism: "Pi runs every call without asking"}
+		return Result{Mechanism: runsAll}
 	}
 	if r.Effect == Deny || r.Effect == Ask {
 		return Result{}

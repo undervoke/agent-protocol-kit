@@ -379,13 +379,23 @@ func (p *planner) permit(r Rule) Result {
 	if p.harness == "codex" && result.Mechanism != "" {
 		result.Limits = append(result.Limits, bundledOnly)
 		if r.Effect == Ask {
-			result.Limits = append(result.Limits, "Codex Desktop can set another approval policy for a turn")
+			result.Limits = append(result.Limits, desktopPolicy)
 		}
 	}
 	return result
 }
 
-const bundledOnly = "checked with the bundled CLI, not in Codex Desktop itself"
+// What a harness does without being told to.
+const (
+	runsUnruled = "OpenCode runs every call that no rule is about"
+	runsAll     = "Pi runs every call without asking"
+	asksEnv     = "OpenCode asks before it reads a .env file"
+)
+
+const (
+	bundledOnly   = "checked with the bundled CLI, not in Codex Desktop itself"
+	desktopPolicy = "Codex Desktop can set another approval policy for a turn"
+)
 
 // approvals tell what has to be so because the approval of a hook would grant
 // it too. The other harnesses still ask what a rule of the user asks about.
@@ -414,8 +424,7 @@ func (p *planner) rest(r Rule) Result {
 		return p.grok(r)
 	case p.harness == "opencode":
 		// An approval would also answer what a rule of the user asks about.
-		return Result{Mechanism: "OpenCode runs every call that no rule is about",
-			Limits: []string{"a deny or ask rule from another source still applies", "OpenCode asks before it reads a .env file"}}
+		return Result{Mechanism: runsUnruled, Limits: []string{"a deny or ask rule from another source still applies", asksEnv}}
 	case p.harness == "codex":
 		return Result{Limits: []string{"it takes the approval of a hook, which would also answer what a rule from another source, such as the user's settings, asks about; Codex Desktop does not tell a hook which it is"}}
 	}
