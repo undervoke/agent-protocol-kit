@@ -1,4 +1,4 @@
-/** Names tools the same way on every harness, and converts what to hide, show, allow, ask about or deny, whether subagents are on, and how calls run without asking. */
+/** Names tools the same way on every harness, and converts what to hide, show, allow, ask about or deny, whether subagents are on, and how tool calls are approved. */
 import { call } from "./rpc.js";
 import type { Surface } from "./session.js";
 import type { Roots, Scope } from "./skill.js";
@@ -154,7 +154,7 @@ export interface SubagentPlan {
   limits?: string[];
 }
 
-/** How a surface can run tool calls without asking. */
+/** How a surface can approve tool calls in the requested mode. */
 export interface ApprovalPlan {
   settings?: Setting[];
   /** Options to launch with. */
@@ -168,7 +168,7 @@ export interface ApprovalPlan {
   condition?: Condition;
   /** Conditions the caller has to meet. */
   needs?: string[];
-  /** What is still asked about or refused. */
+  /** What can still prompt, be refused or run without review. */
   limits?: string[];
 }
 
@@ -297,14 +297,15 @@ export function switchSubagents(surface: Surface, state: "enabled" | "disabled",
 }
 
 /**
- * Plans how calls that no rule or hook holds run without asking, while what a
- * rule denies stays denied, for one launch or with what stays until it is
- * changed. It leaves trust and warnings to the user. A plan with a `mechanism`
- * but no `settings` or `args` has nothing to change. A launch that cannot
- * override what stays gets a plan without a `mechanism`.
+ * Plans approval for one launch or as a persistent setting. `auto` requests the
+ * harness's own risk review; the harness decides what to review and may still
+ * prompt or refuse. `bypass` skips ordinary approvals where possible. Both
+ * preserve explicit denials and leave trust and warnings to the user.
+ * A missing `mechanism` means the request is unsupported; `limits` explains why.
+ * A `mechanism` without `settings` or `args` means nothing needs changing.
  */
-export function autoApprove(surface: Surface, options: { launch?: boolean } = {}): Promise<ApprovalPlan> {
-  return call("tool.autoApprove", { surface, launch: options.launch });
+export function autoApprove(surface: Surface, mode: "auto" | "bypass", options: { launch?: boolean } = {}): Promise<ApprovalPlan> {
+  return call("tool.autoApprove", { surface, mode, launch: options.launch });
 }
 
 export function permit(surface: Surface, rules: Rule[], servers?: Server[]): Promise<Plan> {

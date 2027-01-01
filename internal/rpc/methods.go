@@ -311,9 +311,10 @@ var methods = map[string]func(call, json.RawMessage) (any, error){
 	}),
 	"tool.autoApprove": method(func(_ call, p struct {
 		Surface session.Surface
+		Mode    tool.ApprovalMode
 		Launch  bool
 	}) (any, error) {
-		return tool.AutoApprove(p.Surface, p.Launch)
+		return tool.AutoApprove(p.Surface, p.Mode, p.Launch)
 	}),
 	"tool.permit": method(func(_ call, p struct {
 		Surface session.Surface

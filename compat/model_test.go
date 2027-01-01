@@ -42,6 +42,8 @@ type model struct {
 	asked     []string // the model that each call asks for
 	arrived   chan int
 	onSummary func(context.Context, []byte)
+	verdict   string // the answer to a request to review a call, if any
+	reviewed  bool   // whether one came between the first answer and its result
 }
 
 func newModel(t *testing.T) *model {
@@ -108,6 +110,10 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 	if m.onSummary != nil && summarizes.Match(body) {
 		m.onSummary(r.Context(), body)
 	}
+	if m.verdict != "" && reviews.Match(body) {
+		m.review(w, body, format, requested)
+		return
+	}
 	next, n := m.next(body, requested)
 	if next.Args == nil {
 		next.Args = map[string]any{}
@@ -127,6 +133,24 @@ func requestedModel(body []byte) string {
 		return ""
 	}
 	return request.Model
+}
+
+// review answers with the verdict. Hermes Agent asks without streaming.
+func (m *model) review(w http.ResponseWriter, body []byte, format func(io.Writer, reply, int, string), requested string) {
+	m.mu.Lock()
+	m.reviewed = m.reviewed || len(m.calls) == 1
+	m.mu.Unlock()
+	var request struct{ Stream bool }
+	json.Unmarshal(body, &request)
+	if request.Stream {
+		w.Header().Set("Content-Type", "text/event-stream")
+		format(w, reply{Text: m.verdict}, -1, requested)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"id": "chatcmpl_v", "object": "chat.completion", "created": 1, "model": requested,
+		"choices": []any{map[string]any{"index": 0, "finish_reason": "stop", "message": map[string]string{"role": "assistant", "content": m.verdict}}},
+		"usage":   map[string]int{"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}})
 }
 
 // next returns the reply to a request, and its number among those of the agent.
@@ -151,6 +175,10 @@ func (m *model) next(body []byte, requested string) (reply, int) {
 // summarizes tells the request for a summary, by what each harness writes
 // there. The others offer no tools, but some do.
 var summarizes = regexp.MustCompile(`create a detailed summary of the conversation|MUST summarize the conversation above|Write a continuation summary|CONTEXT CHECKPOINT COMPACTION|Create a concise checkpoint|creating a context checkpoint|Update the existing (checkpoint|structured summary)`)
+
+// reviews tells the request to review the risk of a call, by what the bundled CLI
+// of Codex Desktop, Grok Build and Hermes Agent write there.
+var reviews = regexp.MustCompile(`APPROVAL REQUEST START|"shouldBlock"|You are a security reviewer for an AI coding agent`)
 
 // titles tells the request for a title of Grok Build, which offers a tool for it.
 var titles = regexp.MustCompile(`"name":"session_title"`)
