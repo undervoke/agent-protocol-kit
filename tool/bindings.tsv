@@ -12,6 +12,8 @@ user_settings	grok	path	grok_home	config.toml
 user_settings	grok	path	home	.grok/config.toml
 user_settings	hermes	path	hermes_home	config.yaml
 user_settings	hermes	path	home	.hermes/config.yaml
+user_models	pi	path	pi_coding_agent_dir	models.json
+user_models	pi	path	home	.pi/agent/models.json
 user_mcp	claude-code	path	claude_config_dir	.claude.json
 user_mcp	claude-code	path	home	.claude.json
 user_mcp	pi	path	pi_coding_agent_dir	mcp.json

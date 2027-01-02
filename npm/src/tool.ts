@@ -76,8 +76,8 @@ export type Access = Target & { paths: Path[] };
 
 /** A value for a file or object the caller owns. A list adds to the list already there unless `replace` is set, and any other value replaces it. */
 export interface Setting {
-  /** A file that `resolve` locates, or the options object of the Cursor SDK. */
-  file: "settings" | "mcp" | "rules" | "agent_options";
+  /** A file that `resolve` locates, of which only Pi has `models`, or the options object of the Cursor SDK. */
+  file: "settings" | "mcp" | "rules" | "models" | "agent_options";
   /** Missing means the whole file. */
   key?: string[];
   value: unknown;

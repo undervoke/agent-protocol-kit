@@ -54,8 +54,8 @@ type Exposure struct {
 // Setting is a value for a file or object the caller owns. A list adds to the
 // list already there unless Replace is set, and any other value replaces it.
 type Setting struct {
-	// File is "settings", "mcp" or "rules", which Resolve locates, or
-	// "agent_options" for the options object of the Cursor SDK.
+	// File is "settings", "mcp", "rules" or, on Pi, "models", which Resolve
+	// locates, or "agent_options" for the options object of the Cursor SDK.
 	File    string   `json:"file"`
 	Key     []string `json:"key,omitempty"` // empty means the whole file
 	Value   any      `json:"value"`
