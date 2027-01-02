@@ -41,10 +41,14 @@ func (r *rig) openCodeService() (service opencode.Server) {
 	return service
 }
 
-// startOpenCode opens one session in a new service.
-func startOpenCode(r *rig) session.Identity {
+func (r *rig) startOpenCodeService() {
 	r.stream(func([]byte) {}, "opencode", "serve", "--service", "--port", "0")
 	r.wait("the service", func() bool { return r.openCodeService().URL != "" })
+}
+
+// startOpenCode opens one session in a new service.
+func startOpenCode(r *rig) session.Identity {
+	r.startOpenCodeService()
 	return r.createOpenCode(map[string]any{"location": map[string]string{"directory": r.work}})
 }
 

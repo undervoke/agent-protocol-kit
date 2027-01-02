@@ -108,8 +108,7 @@ func TestOpenCodeLaunch(t *testing.T) {
 	r := openCodeRig(t)
 	r.write(".config/opencode/plugins/apk-presence/tui.ts", session.OpenCodePresence)
 	r.otherOpenCode()
-	r.stream(func([]byte) {}, "opencode", "serve", "--service", "--port", "0")
-	r.wait("the service", func() bool { return r.openCodeService().URL != "" })
+	r.startOpenCodeService()
 	l := models.Launch{Model: models.Model{ID: "fake/org/other"}, Effort: "low"}
 	p := r.starts(session.OpenCode, l, "org/other", `"reasoning_effort":"low"`, func(args []string) {
 		r.terminal("opencode", args...)
