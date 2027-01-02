@@ -99,6 +99,9 @@ const (
 	EarliestStart Deviation = "earliest_start"
 	// OutputReserved takes the room for an answer off the window first.
 	OutputReserved Deviation = "output_reserved"
+	// Rounded starts a little off the target, because the plan has whole percents
+	// of something else than the window.
+	Rounded Deviation = "rounded"
 	// LaunchOnly has a plan for one launch instead of a setting that stays.
 	LaunchOnly Deviation = "launch_only"
 
@@ -204,32 +207,38 @@ func (c *Compaction) deviates(kind Deviation, starts int, limit string) {
 	c.Limits = append(c.Limits, limit)
 }
 
-// claudeReserve is what Claude Code keeps free below the window it is given:
-// 20000 tokens for the summary and 13000 more.
-const claudeReserve = 33000
+const (
+	// claudeSummary is what Claude Code takes off the window it is given before
+	// it counts a percent of it: the room for the summary. Measured on 2.1.358,
+	// and not in its documentation.
+	claudeSummary = 20000
+	// claudeReserve is what it keeps free in any case.
+	claudeReserve = claudeSummary + 13000
+	// claudeLeast is the smallest window that it takes.
+	claudeLeast = 100000
+)
 
 func claudeCompaction(t Target) Compaction {
 	if t.Scope.Model == "default" {
 		return noCompaction(NoOption, `Claude Code keeps no setting for "default"; name the model that it stands for`)
 	}
 	c := Compaction{Scope: t.Scope, Starts: t.start(), Checks: []Checkpoint{BeforeRequest},
-		Needs: []string{"CLAUDE_CODE_AUTO_COMPACT_WINDOW and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE are not set, also not by the env of a settings file, because both count more",
-			"autoCompactEnabled is not false and DISABLE_AUTO_COMPACT is not set"},
+		Needs: []string{"autoCompactEnabled is not false and DISABLE_AUTO_COMPACT is not set"},
 		Limits: []string{"starts up to 20000 tokens later for a model whose answers are limited to fewer than 20000 tokens",
 			"Claude Code takes the window of the model where that is smaller"}}
+	if t.Scope.Launch {
+		c.claudeLaunch(t)
+		return c
+	}
 	window := t.Window
-	if window < 100000 {
-		window = 100000
+	if window < claudeLeast {
+		window = claudeLeast
 		c.deviates(EarliestStart, window-claudeReserve, "Claude Code takes no window below 100000 tokens, which starts at 67000")
 	}
 	if c.Starts != window-claudeReserve {
 		c.deviates(FixedBuffer, window-claudeReserve, "Claude Code keeps 33000 tokens of the window free, whatever the buffer")
 	}
-	if t.Scope.Launch {
-		c.Args = []string{"--autocompact", strconv.Itoa(window)}
-		return c
-	}
-	c.Needs = append(c.Needs, "no launch has --autocompact, which counts more")
+	c.Needs = append(c.Needs, claudeUnset, "no launch has --autocompact, which counts more")
 	key := []string{"autoCompactWindow"}
 	if t.Scope.Model == "" {
 		c.Limits = append(c.Limits, "the one that modelSettings has for a model, where /autocompact saves it, counts more")
@@ -238,6 +247,39 @@ func claudeCompaction(t Target) Compaction {
 	}
 	c.Settings = []tool.Setting{{File: "settings", Key: key, Value: window}}
 	return c
+}
+
+const (
+	claudePercent = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
+	claudeUnset   = "CLAUDE_CODE_AUTO_COMPACT_WINDOW and " + claudePercent + " are not set, also not by the env of a settings file, because both count more"
+)
+
+// claudeLaunch sets the window with an option, and a buffer above what Claude
+// Code keeps free anyway with a variable. As a setting that variable would count
+// for every model, and its percent fits one window only.
+func (c *Compaction) claudeLaunch(t Target) {
+	window := max(t.Window, claudeLeast)
+	c.Args = []string{"--autocompact", strconv.Itoa(window)}
+	if latest := window - claudeReserve; t.start() >= latest {
+		c.Needs = append(c.Needs, claudeUnset)
+		if t.start() > latest {
+			c.deviates(LatestStart, latest, "Claude Code starts no later than 33000 tokens before the end of the window")
+		}
+		return
+	}
+	// Rounded down, so that no less than the buffer stays free.
+	percent := max(t.start()*100/(window-claudeSummary), 1)
+	c.Env = map[string]string{claudePercent: strconv.Itoa(percent)}
+	c.Needs = append(c.Needs, "CLAUDE_CODE_AUTO_COMPACT_WINDOW is not set, and the env of a settings file sets neither it nor "+claudePercent+", because these count more")
+	c.Limits = append(c.Limits, "the percent counts from 20000 tokens below the window, as measured on Claude Code 2.1.358 and not documented",
+		"the percent also counts for the subagents of the launch",
+		"session.ContextUsage does not see the percent, and tells 33000 tokens below the window for where compaction starts")
+	if t.Window < claudeLeast {
+		c.Limits = append(c.Limits, "Claude Code takes no window below 100000 tokens, so this sets that one, with a percent that starts where the target asks")
+	}
+	if starts := (window - claudeSummary) * percent / 100; starts != t.start() {
+		c.deviates(Rounded, starts, "Claude Code is given whole percents only")
+	}
 }
 
 func codexCompaction(t Target) Compaction {

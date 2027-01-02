@@ -218,6 +218,8 @@ export type Checkpoint = "before_request" | "after_turn";
  * - `earliest_start`: it starts later than asked, at its earliest point, or there
  *   is no plan because the window is below its smallest.
  * - `output_reserved`: it takes the room for an answer off the window first.
+ * - `rounded`: it starts a little off the target, because the plan has whole
+ *   percents of something else than the window.
  * - `launch_only`: the plan is for one launch instead of a setting that stays.
  *
  * With these there is no plan:
@@ -228,7 +230,7 @@ export type Checkpoint = "before_request" | "after_turn";
  * - `no_option`: the harness has no option for the target.
  */
 export type Deviation =
-  | "fixed_buffer" | "latest_start" | "earliest_start" | "output_reserved" | "launch_only"
+  | "fixed_buffer" | "latest_start" | "earliest_start" | "output_reserved" | "rounded" | "launch_only"
   | "setting_only" | "every_model_only" | "model_only" | "no_option";
 
 /** How a surface can meet a target. */

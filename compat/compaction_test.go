@@ -40,8 +40,8 @@ func (r *rig) compacts(surface session.Surface, target models.Target, starts int
 
 func TestClaudeCompaction(t *testing.T) {
 	r := claudeRig(t)
-	// Claude Code keeps 33000 tokens free, whatever the buffer.
-	r.compacts(session.ClaudeStreamJSON, models.Target{Window: 153000, Buffer: 10, Scope: models.Scope{Launch: true}}, 120000, claudeTool, func(args []string) {
+	// 77% of 180000, below the 167000 where Claude Code starts without a percent.
+	r.compacts(session.ClaudeStreamJSON, models.Target{Window: 200000, Buffer: 30, Scope: models.Scope{Launch: true}}, 138600, claudeTool, func(args []string) {
 		r.prompt(claudeStream(r, args...))
 	})
 }
