@@ -26,22 +26,19 @@ func grok(ctx context.Context, q Query) ([]Model, error) {
 }
 
 func grokCompaction(t Target) Compaction {
-	if t.Window == 0 {
-		return Compaction{Limits: []string{"Grok Build counts in percent of the window, which the target has to tell"}}
+	c := Compaction{Scope: t.Scope, Starts: t.start(), Checks: []Checkpoint{BeforeRequest},
+		Needs: []string{"a new session, which reads the setting", "GROK_AUTO_COMPACT_THRESHOLD_PERCENT is not set, because it counts more"}}
+	set := func(value int, key ...string) {
+		c.Settings = append(c.Settings, tool.Setting{File: "settings", Key: key, Value: value})
 	}
-	percent := min(max(t.Tokens*100/t.Window, 1), 100)
-	c := Compaction{Scope: t.Scope, Starts: t.Window * percent / 100, Checks: []Checkpoint{BeforeRequest},
-		Needs: []string{"a new session, which reads the setting"}}
-	if c.Starts != t.Tokens {
-		c.Limits = append(c.Limits, "Grok Build takes whole percents of the window")
-	}
-	key := []string{"session"}
+	const threshold = "auto_compact_threshold_percent"
 	if t.Scope.Model == "" {
-		c.Limits = append(c.Limits, "the one that model has for a model counts more", "a model with another window starts at the same percent of its own")
-	} else {
-		key = []string{"model", t.Scope.Model}
-		c.Needs = append(c.Needs, "Grok Build offers the model, because the setting adds one that it does not know")
+		set(100-t.Buffer, "session", threshold)
+		c.Limits = append(c.Limits, "the one that model has for a model counts more")
+		return c
 	}
-	c.Settings = []tool.Setting{{File: "settings", Key: append(key, "auto_compact_threshold_percent"), Value: percent}}
+	set(t.Window, "model", t.Scope.Model, "context_window")
+	set(100-t.Buffer, "model", t.Scope.Model, threshold)
+	c.Needs = append(c.Needs, "Grok Build offers the model, because the setting adds one that it does not know")
 	return c
 }

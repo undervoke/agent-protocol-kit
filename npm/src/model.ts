@@ -14,9 +14,13 @@ export interface Model {
   provider?: string;
   name?: string;
   /**
-   * What the harness takes for the window, in tokens, before a setting narrows
-   * it. Claude Code and Pi also have a number for a model they do not know. See
-   * `windows` of the query for Claude Code.
+   * The window that the harness has for the model, in tokens, which need not be
+   * the maximum context: what the model can really take. On OpenCode and Pi it
+   * is the configured window, which the harness counts against and a setting
+   * changes, as those of `compactAt` do. On Claude Code and Codex Desktop it
+   * stays what it is without such a setting. Claude Code and Pi also have a
+   * number for a model they do not know. See `windows` of the query for Claude
+   * Code.
    */
   context_window?: number;
   /**
@@ -174,20 +178,30 @@ export interface Scope {
   launch: boolean;
   /** The `id` of one model, or "" for every model. */
   model: string;
+  /** The `provider` of the model, for Hermes Agent only. */
+  provider?: string;
 }
 
-/** Where a harness should start to compact by itself. */
+/**
+ * The window that a harness should count against, and how much of it should stay
+ * free. The harness should start to compact by itself at
+ * `window * (100 - buffer) / 100` tokens.
+ *
+ * That is no limit: a tool result or a prompt can take the context far beyond it
+ * before the harness checks. What the harness keeps beside the summary counts
+ * again, so a low target is either missed or met anew with every request.
+ */
 export interface Target {
   /**
-   * How full the context should be then. It is no limit: a tool result or a
-   * prompt can take the context far beyond it before the harness checks. What
-   * the harness keeps beside the summary counts again, so a low target is
-   * either missed or met anew with every request.
+   * The configured window to set, in tokens. APK does not know the maximum
+   * context, which is what the model can really take, so the caller has to stay
+   * within it. Without one, the windows stay as they are and only the buffer is
+   * set: only for every model, where a harness has no window for all of them.
    */
-  tokens: number;
-  scope?: Partial<Scope>;
-  /** The `context_window` of the model, if the caller knows it. */
   window?: number;
+  /** The percent of the configured window that stays free, a whole number from 1 to 99. */
+  buffer: number;
+  scope?: Partial<Scope>;
 }
 
 /**
@@ -196,26 +210,53 @@ export interface Target {
  */
 export type Checkpoint = "before_request" | "after_turn";
 
+/**
+ * A way in which a harness does not follow a target:
+ *
+ * - `fixed_buffer`: it keeps the same number of tokens free, whatever the buffer.
+ * - `latest_start`: it starts earlier than asked, at its latest point.
+ * - `earliest_start`: it starts later than asked, at its earliest point, or there
+ *   is no plan because the window is below its smallest.
+ * - `output_reserved`: it takes the room for an answer off the window first.
+ * - `launch_only`: the plan is for one launch instead of a setting that stays.
+ *
+ * With these there is no plan:
+ *
+ * - `setting_only`: only a setting that stays can do it.
+ * - `every_model_only`: it would count for every model.
+ * - `model_only`: it takes a target for one model only.
+ * - `no_option`: the harness has no option for the target.
+ */
+export type Deviation =
+  | "fixed_buffer" | "latest_start" | "earliest_start" | "output_reserved" | "launch_only"
+  | "setting_only" | "every_model_only" | "model_only" | "no_option";
+
 /** How a surface can meet a target. */
 export interface Compaction {
   settings?: Setting[];
+  /**
+   * Settings that the plan for one model needs too, but that count for every
+   * model. Plans with the same buffer have the same ones.
+   */
+  shared?: Setting[];
   /** Options to launch with. */
   args?: string[];
   /** Variables to launch with. */
   env?: Record<string, string>;
   /**
-   * What the values above apply to: that of the target, or one launch where a
-   * surface has no setting that stays.
+   * What the values above, except `shared`, apply to: that of the target, or
+   * one launch where a surface has no setting that stays.
    */
   scope: Scope;
   /**
    * The number of tokens where compaction starts with them, by what the last
    * answer reports, cached tokens and output included, and the estimate of the
-   * harness for what came after it. It differs from the target where the
-   * harness limits it, and is 0 where nothing can meet the target. Without
-   * `window` it holds for a window that is large enough.
+   * harness for what came after it. It is 0 without a plan, and without
+   * `window` of the target, because each model then starts by its own window.
    */
   starts: number;
+  /** How that differs from the target. Without any, the harness follows it. */
+  deviations?: Deviation[];
   checks?: Checkpoint[];
   /** Conditions the caller has to meet. */
   needs?: string[];

@@ -29,11 +29,13 @@ type Model struct {
 	// several providers can have a model with the same one.
 	Provider string `json:"provider,omitempty"`
 	Name     string `json:"name,omitempty"`
-	// ContextWindow is what the harness takes for the window, in tokens, before
-	// a setting narrows it. Claude Code and Pi also have a number for a model
-	// they do not know. See Query.Windows for Claude Code. OpenCode counts from
-	// the input limit of a model that has one, so that is the window there, also
-	// when a setting gave it, as those of CompactAt do.
+	// ContextWindow is the window that the harness has for the model, in tokens,
+	// which need not be the maximum context: what the model can really take. On
+	// OpenCode and Pi it is the configured window, which the harness counts
+	// against and a setting changes, as those of CompactAt do. On Claude Code and
+	// Codex Desktop it stays what it is without such a setting. Claude Code and Pi
+	// also have a number for a model they do not know. See Query.Windows for
+	// Claude Code.
 	ContextWindow int `json:"context_window,omitempty"`
 	// Efforts are the values the harness takes for this model, by its own names.
 	// Empty means that the model takes none, and nil that the harness does not
@@ -64,18 +66,21 @@ type Query struct {
 type adapter struct {
 	list      func(context.Context, Query) ([]Model, error)
 	compactAt func(Target) Compaction
-	starts    func(context.Context, CompactionQuery) (int, error)
-	subagents func(SubagentModel) SubagentPlan
+	// bufferAlone tells that compactAt takes no window for every model, and the
+	// buffer without one.
+	bufferAlone bool
+	starts      func(context.Context, CompactionQuery) (int, error)
+	subagents   func(SubagentModel) SubagentPlan
 }
 
 var adapters = map[string]adapter{
 	"claude-code": {list: claude, compactAt: claudeCompaction, starts: claudeStarts, subagents: claudeSubagents},
 	"codex":       {list: codexDesktop, compactAt: codexCompaction, subagents: codexSubagents},
-	"opencode":    {list: openCode, compactAt: openCodeCompaction, subagents: openCodeSubagents},
+	"opencode":    {list: openCode, compactAt: openCodeCompaction, bufferAlone: true, subagents: openCodeSubagents},
 	"pi":          {list: pi, compactAt: piCompaction, starts: piStarts},
 	"antigravity": {list: antigravity, compactAt: antigravityCompaction},
-	"grok":        {list: grok, compactAt: grokCompaction, subagents: grokSubagents},
-	"hermes":      {list: hermesAgent, subagents: hermesSubagents},
+	"grok":        {list: grok, compactAt: grokCompaction, bufferAlone: true, subagents: grokSubagents},
+	"hermes":      {list: hermesAgent, compactAt: hermesCompaction, bufferAlone: true, subagents: hermesSubagents},
 }
 
 // List asks the harness for its models without changing settings. Except on

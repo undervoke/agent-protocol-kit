@@ -732,41 +732,41 @@ subagent_default	effort	claude-stream-json	native	2.1.316	ci	also applies to age
 subagent_default	effort	pi-rpc	unsupported	""	""	the harness has no subagents of its own, only extensions that add some
 subagent_default	effort	grok-acp	unsupported	""	2.0.25	Grok Build has no setting for the effort of subagents
 auto_compaction	launch	opencode	unsupported	""	""	OPENCODE_CONFIG_CONTENT reaches only a server that the launch starts itself; APK does not set it
-auto_compaction	launch	antigravity-cli	native	1.5.15	1.6.1	a shared server that runs already may not take the variable
-auto_compaction	launch	claude-code	native	2.1.221	2.1.353	""
+auto_compaction	launch	antigravity-cli	native	1.5.15	1.6.1	no option for the window; the variable also takes K, M or a percent of the window of the model, and APK writes tokens; a shared server that runs already may not take it
+auto_compaction	launch	claude-code	native	2.1.221	2.1.353	keeps 33000 tokens free, whatever the buffer; APK does not set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which can start it earlier
 auto_compaction	launch	codex-desktop	unsupported	""	""	Codex Desktop has no launch options for a thread
 auto_compaction	launch	pi	unsupported	""	""	no option; settings of its own need an --agent-dir of its own
-auto_compaction	launch	grok-cli	unsupported	""	""	no option, and GROK_CONFIG does not take the setting
-auto_compaction	launch	hermes	unsupported	""	""	APK does not write the compression settings of Hermes Agent
+auto_compaction	launch	grok-cli	unsupported	""	""	no option for the window; GROK_AUTO_COMPACT_THRESHOLD_PERCENT, which is undocumented, sets the buffer alone, and GROK_CONFIG does not take the settings
+auto_compaction	launch	hermes	unsupported	""	""	no option; all of it is in config.yaml
 auto_compaction	launch	cursor-sdk	unsupported	""	""	compacts by itself; no option for where
-auto_compaction	launch	antigravity-acp	native	1.5.32	ci	""
-auto_compaction	launch	claude-stream-json	native	2.1.221	ci	""
+auto_compaction	launch	antigravity-acp	native	1.5.32	ci	no option for the window; the variable also takes K, M or a percent of the window of the model, and APK writes tokens
+auto_compaction	launch	claude-stream-json	native	2.1.221	ci	keeps 33000 tokens free, whatever the buffer; APK does not set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which can start it earlier
 auto_compaction	launch	pi-rpc	unsupported	""	""	no option; settings of its own need an --agent-dir of its own
-auto_compaction	launch	grok-acp	unsupported	""	""	no option, and GROK_CONFIG does not take the setting
-auto_compaction	model	opencode	native	""	2.5.1	sets the input limit of the model; OpenCode then shows the use of the context against it
+auto_compaction	launch	grok-acp	unsupported	""	2.0.25	no option for the window; GROK_AUTO_COMPACT_THRESHOLD_PERCENT, which is undocumented, sets the buffer alone, and GROK_CONFIG does not take the settings
+auto_compaction	model	opencode	native	""	ci	sets the input limit of the model, against which OpenCode then shows the use of the context; the buffer counts for every model
 auto_compaction	model	antigravity-cli	unsupported	""	""	only a variable for one launch
-auto_compaction	model	claude-code	native	2.1.288	2.1.353	""
+auto_compaction	model	claude-code	native	2.1.288	2.1.353	keeps 33000 tokens free, whatever the buffer; APK does not set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which can start it earlier
 auto_compaction	model	codex-desktop	unsupported	""	""	its setting counts for every model
-auto_compaction	model	pi	native	""	1.10.0	""
-auto_compaction	model	grok-cli	native	""	2.0.25	in whole percents of the window; not verified with a model that xAI hosts
-auto_compaction	model	hermes	unsupported	""	""	see launch
+auto_compaction	model	pi	native	""	""	checked over RPC only
+auto_compaction	model	grok-cli	native	""	""	checked over ACP only; not verified with a model that xAI hosts
+auto_compaction	model	hermes	native	""	ci	the buffer counts for every model; starts no earlier than at 75% of a window below 512000 tokens, and at 64000 tokens
 auto_compaction	model	cursor-sdk	unsupported	""	""	compacts by itself; no option for where
 auto_compaction	model	antigravity-acp	unsupported	""	""	only a variable for one launch
-auto_compaction	model	claude-stream-json	native	2.1.288	2.1.353	""
-auto_compaction	model	pi-rpc	native	""	1.10.0	""
-auto_compaction	model	grok-acp	native	""	2.0.25	in whole percents of the window; not verified with a model that xAI hosts
-auto_compaction	every_model	opencode	native	""	ci	one distance from the end of each window
+auto_compaction	model	claude-stream-json	native	2.1.288	2.1.353	keeps 33000 tokens free, whatever the buffer; APK does not set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which can start it earlier
+auto_compaction	model	pi-rpc	native	""	ci	""
+auto_compaction	model	grok-acp	native	""	ci	not verified with a model that xAI hosts
+auto_compaction	every_model	opencode	native	""	ci	the buffer alone, as a percent of each window
 auto_compaction	every_model	antigravity-cli	unsupported	""	""	only a variable for one launch
-auto_compaction	every_model	claude-code	native	""	2.1.353	""
-auto_compaction	every_model	codex-desktop	native	""	0.179.0-alpha.5.1	checked on the App Server of the bundled CLI; when Codex Desktop reads the setting is unknown
-auto_compaction	every_model	pi	native	""	1.10.0	one distance from the end of each window
-auto_compaction	every_model	grok-cli	native	""	2.0.25	one percent of each window
-auto_compaction	every_model	hermes	unsupported	""	""	see launch
+auto_compaction	every_model	claude-code	native	""	2.1.353	keeps 33000 tokens free, whatever the buffer; APK does not set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which can start it earlier
+auto_compaction	every_model	codex-desktop	native	""	0.180.0-alpha.5.1	starts no later than at 90% of the window, because APK counts the whole context (scope total); checked on the App Server of the bundled CLI; when Codex Desktop reads the settings is unknown
+auto_compaction	every_model	pi	unsupported	""	""	no window for every model, and a reserve in tokens instead of a percent
+auto_compaction	every_model	grok-cli	native	""	""	the buffer alone, as a percent of each window; checked over ACP only
+auto_compaction	every_model	hermes	native	""	ci	the buffer alone, as a percent of each window; starts no earlier than at 75% of a window below 512000 tokens, and at 64000 tokens
 auto_compaction	every_model	cursor-sdk	unsupported	""	""	compacts by itself; no option for where
 auto_compaction	every_model	antigravity-acp	unsupported	""	""	only a variable for one launch
-auto_compaction	every_model	claude-stream-json	native	""	2.1.353	""
-auto_compaction	every_model	pi-rpc	native	""	ci	one distance from the end of each window
-auto_compaction	every_model	grok-acp	native	""	ci	one percent of each window
+auto_compaction	every_model	claude-stream-json	native	""	2.1.358	keeps 33000 tokens free, whatever the buffer; APK does not set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which can start it earlier
+auto_compaction	every_model	pi-rpc	unsupported	""	""	no window for every model, and a reserve in tokens instead of a percent
+auto_compaction	every_model	grok-acp	native	""	2.0.25	the buffer alone, as a percent of each window
 auto_compaction	query	opencode	unknown	""	""	""
 auto_compaction	query	antigravity-cli	unsupported	""	1.6.2	agy models does not report the service's threshold
 auto_compaction	query	claude-code	adapter	""	2.1.357	with AllowProvider only; uses the window ahead for a new session, which a large first turn can widen; unknown with a percentage override, and after about 5 s for models with the source model-default and no window ahead, such as claude-opus-4-6 and claude-sonnet-4-6 (200K)

@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,20 +50,30 @@ type Scope struct {
 	Launch bool `json:"launch"`
 	// Model is the ID of one model, as in Model.ID, or "" for every model.
 	Model string `json:"model"`
+	// Provider is that of the model, as in Model.Provider: for Hermes Agent only.
+	Provider string `json:"provider,omitempty"`
 }
 
-// Target is where a harness should start to compact by itself.
+// Target is the window that a harness should count against, and how much of it
+// should stay free. The harness should start to compact by itself at
+// Window * (100 - Buffer) / 100 tokens.
+//
+// That is no limit: a tool result or a prompt can take the context far beyond it
+// before the harness checks. What the harness keeps beside the summary counts
+// again, so a low target is either missed or met anew with every request.
 type Target struct {
-	// Tokens is how full the context should be then. It is no limit: a tool
-	// result or a prompt can take the context far beyond it before the harness
-	// checks. What the harness keeps beside the summary counts again, so a low
-	// target is either missed or met anew with every request.
-	Tokens int   `json:"tokens"`
+	// Window is the configured window to set, in tokens. APK does not know the
+	// maximum context, which is what the model can really take, so the caller has
+	// to stay within it. 0 leaves the windows as they are and sets the buffer
+	// alone: only for every model, where a harness has no window for all of them.
+	Window int `json:"window"`
+	// Buffer is the percent of the configured window that stays free, 1 to 99.
+	Buffer int   `json:"buffer"`
 	Scope  Scope `json:"scope"`
-	// Window is the context window of the model, as in Model.ContextWindow, or 0
-	// if the caller does not know it.
-	Window int `json:"window,omitempty"`
 }
+
+// start is where the target asks to compact.
+func (t Target) start() int { return t.Window * (100 - t.Buffer) / 100 }
 
 // Checkpoint is when a harness compares the context with the target.
 type Checkpoint string
@@ -75,61 +86,122 @@ const (
 	AfterTurn Checkpoint = "after_turn"
 )
 
+// Deviation is a way in which a harness does not follow a target.
+type Deviation string
+
+const (
+	// FixedBuffer keeps the same number of tokens free, whatever the buffer.
+	FixedBuffer Deviation = "fixed_buffer"
+	// LatestStart starts earlier than asked, at the latest point of the harness.
+	LatestStart Deviation = "latest_start"
+	// EarliestStart starts later than asked, at the earliest point of the
+	// harness, or has no plan because the window is below its smallest.
+	EarliestStart Deviation = "earliest_start"
+	// OutputReserved takes the room for an answer off the window first.
+	OutputReserved Deviation = "output_reserved"
+	// LaunchOnly has a plan for one launch instead of a setting that stays.
+	LaunchOnly Deviation = "launch_only"
+
+	// SettingOnly has no plan, because only a setting that stays can do it.
+	SettingOnly Deviation = "setting_only"
+	// EveryModelOnly has no plan, because it would count for every model.
+	EveryModelOnly Deviation = "every_model_only"
+	// ModelOnly has no plan, because it takes a target for one model only.
+	ModelOnly Deviation = "model_only"
+	// NoOption has no plan, because the harness has no option for the target.
+	NoOption Deviation = "no_option"
+)
+
 // Compaction is how a surface can meet a target.
 type Compaction struct {
-	Settings []tool.Setting    `json:"settings,omitempty"`
-	Args     []string          `json:"args,omitempty"` // options to launch with
-	Env      map[string]string `json:"env,omitempty"`  // variables to launch with
-	// Scope is what the values above apply to: that of the target, or one launch
-	// where a surface has no setting that stays.
+	Settings []tool.Setting `json:"settings,omitempty"`
+	// Shared are settings that the plan for one model needs too, but that count
+	// for every model. Plans with the same buffer have the same ones.
+	Shared []tool.Setting    `json:"shared,omitempty"`
+	Args   []string          `json:"args,omitempty"` // options to launch with
+	Env    map[string]string `json:"env,omitempty"`  // variables to launch with
+	// Scope is what the values above, except Shared, apply to: that of the
+	// target, or one launch where a surface has no setting that stays.
 	Scope Scope `json:"scope"`
 	// Starts is the number of tokens where compaction starts with them, by what
 	// the last answer reports, cached tokens and output included, and the
-	// estimate of the harness for what came after it. It differs from the target
-	// where the harness limits it, and is 0 where nothing can meet the target.
-	// Without Target.Window it holds for a window that is large enough.
-	Starts int          `json:"starts"`
-	Checks []Checkpoint `json:"checks,omitempty"`
-	Needs  []string     `json:"needs,omitempty"`  // conditions the caller has to meet
-	Limits []string     `json:"limits,omitempty"` // what stays without guarantee
+	// estimate of the harness for what came after it. It is 0 without a plan, and
+	// without Target.Window, because each model then starts by its own window.
+	Starts int `json:"starts"`
+	// Deviations tell how that differs from the target. Without any, the harness
+	// follows it.
+	Deviations []Deviation  `json:"deviations,omitempty"`
+	Checks     []Checkpoint `json:"checks,omitempty"`
+	Needs      []string     `json:"needs,omitempty"`  // conditions the caller has to meet
+	Limits     []string     `json:"limits,omitempty"` // what stays without guarantee
 }
 
 // CompactAt converts a target. It writes and starts nothing.
 func CompactAt(surface session.Surface, t Target) (Compaction, error) {
-	// 0 would make some harnesses compact with every request. Delete when
-	// callers can no longer pass numbers from a file or a request.
-	if t.Tokens <= 0 {
-		return Compaction{}, fmt.Errorf("%d tokens is no target", t.Tokens)
-	}
 	supports, err := surface.Capabilities("")
 	if err != nil {
 		return Compaction{}, err
 	}
-	convert := adapters[surface.Harness()].compactAt
-	if convert == nil {
-		return Compaction{Limits: []string{fmt.Sprintf("%s compacts by itself, and has no option for where", surface)}}, nil
+	if _, err := provider(surface, t.Scope.Provider, Model{}); err != nil {
+		return Compaction{}, err
 	}
-	if only := wider(supports, t.Scope); only != "" {
-		return Compaction{Limits: []string{fmt.Sprintf("%s has this only as %s, which covers more than the target; ask for that scope to use it", surface, only)}}, nil
+	// A buffer that was left out would make a harness start when the window is
+	// full, and a window that was left out with every request. Delete when callers
+	// can no longer pass numbers from a file or a request.
+	if t.Buffer < 1 || t.Buffer > 99 {
+		return Compaction{}, fmt.Errorf("a buffer of %d%% is not between 1 and 99", t.Buffer)
 	}
-	return convert(t), nil
+	every := t.Scope.Model == "" && !t.Scope.Launch
+	if t.Window < 0 || t.Window == 0 && !every {
+		return Compaction{}, fmt.Errorf("%d tokens is no window", t.Window)
+	}
+	a := adapters[surface.Harness()]
+	if a.compactAt == nil {
+		return noCompaction(NoOption, "%s compacts by itself, and has no option for where", surface), nil
+	}
+	if kind, only := wider(supports, t.Scope); kind != "" {
+		return noCompaction(kind, "%s has this only as %s; ask for that scope to use it", surface, only), nil
+	}
+	if every && a.bufferAlone != (t.Window == 0) {
+		if a.bufferAlone {
+			return noCompaction(ModelOnly, "%s has no window for every model; ask for one model, or for the buffer without a window", surface), nil
+		}
+		return Compaction{}, fmt.Errorf("%s takes no buffer without a window", surface)
+	}
+	return a.compactAt(t), nil
 }
 
-// wider names what a surface has when all of it would change more than the
-// scope that was asked for.
-func wider(supports session.Capabilities, asked Scope) string {
-	launch, model := supports.Supports("auto_compaction", "launch"), supports.Supports("auto_compaction", "model")
+func noCompaction(kind Deviation, format string, args ...any) Compaction {
+	return Compaction{Deviations: []Deviation{kind}, Limits: []string{fmt.Sprintf(format, args...)}}
+}
+
+// wider names what a surface has when none of it is for the scope that was asked
+// for.
+func wider(supports session.Capabilities, asked Scope) (Deviation, string) {
+	const protocol = "auto_compaction"
+	launch, model := supports.Supports(protocol, "launch"), supports.Supports(protocol, "model")
 	switch {
 	case launch && asked.Model != "" && (asked.Launch || !model):
-		return "an option for one launch, for every model that it uses"
+		return EveryModelOnly, "an option for one launch, for every model that it uses"
 	case launch:
-		return ""
-	case asked.Launch && model:
-		return "a setting that stays, for one model or every model"
-	case asked.Launch || asked.Model != "" && !model:
-		return "a setting that stays, for every model"
+		return "", ""
+	case asked.Launch:
+		return SettingOnly, "a setting that stays"
+	case asked.Model != "" && !model:
+		return EveryModelOnly, "a setting that stays, for every model"
+	case asked.Model == "" && !supports.Supports(protocol, "every_model"):
+		return ModelOnly, "a setting for one model"
 	}
-	return ""
+	return "", ""
+}
+
+// deviates moves the start to where the harness puts it instead.
+func (c *Compaction) deviates(kind Deviation, starts int, limit string) {
+	c.Starts = starts
+	if !slices.Contains(c.Deviations, kind) {
+		c.Deviations = append(c.Deviations, kind)
+	}
+	c.Limits = append(c.Limits, limit)
 }
 
 // claudeReserve is what Claude Code keeps free below the window it is given:
@@ -138,25 +210,21 @@ const claudeReserve = 33000
 
 func claudeCompaction(t Target) Compaction {
 	if t.Scope.Model == "default" {
-		return Compaction{Limits: []string{`Claude Code keeps no setting for "default"; name the model that it stands for`}}
+		return noCompaction(NoOption, `Claude Code keeps no setting for "default"; name the model that it stands for`)
 	}
-	c := Compaction{Scope: t.Scope, Checks: []Checkpoint{BeforeRequest},
+	c := Compaction{Scope: t.Scope, Starts: t.start(), Checks: []Checkpoint{BeforeRequest},
 		Needs: []string{"CLAUDE_CODE_AUTO_COMPACT_WINDOW and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE are not set, also not by the env of a settings file, because both count more",
 			"autoCompactEnabled is not false and DISABLE_AUTO_COMPACT is not set"},
-		Limits: []string{"starts up to 20000 tokens later for a model whose answers are limited to fewer than 20000 tokens"}}
-	window := t.Tokens + claudeReserve
-	if t.Window > 0 && window > t.Window {
-		window = t.Window
-		c.Limits = append(c.Limits, "Claude Code starts no later than 33000 tokens before the end of the window")
-	}
+		Limits: []string{"starts up to 20000 tokens later for a model whose answers are limited to fewer than 20000 tokens",
+			"Claude Code takes the window of the model where that is smaller"}}
+	window := t.Window
 	if window < 100000 {
 		window = 100000
-		c.Limits = append(c.Limits, "Claude Code takes no window below 100000 tokens, which starts at 67000")
+		c.deviates(EarliestStart, window-claudeReserve, "Claude Code takes no window below 100000 tokens, which starts at 67000")
 	}
-	if t.Window == 0 {
-		c.Limits = append(c.Limits, "a model whose window ends less than 33000 tokens after the target starts earlier")
+	if c.Starts != window-claudeReserve {
+		c.deviates(FixedBuffer, window-claudeReserve, "Claude Code keeps 33000 tokens of the window free, whatever the buffer")
 	}
-	c.Starts = window - claudeReserve
 	if t.Scope.Launch {
 		c.Args = []string{"--autocompact", strconv.Itoa(window)}
 		return c
@@ -173,107 +241,70 @@ func claudeCompaction(t Target) Compaction {
 }
 
 func codexCompaction(t Target) Compaction {
-	c := Compaction{Starts: t.Tokens, Checks: []Checkpoint{BeforeRequest},
-		// Codex can also count from the end of the first request on.
-		Settings: []tool.Setting{{File: "settings", Key: []string{"model_auto_compact_token_limit"}, Value: t.Tokens},
-			{File: "settings", Key: []string{"model_auto_compact_token_limit_scope"}, Value: "total"}},
-		Limits: []string{"checked on the App Server of the bundled CLI; when Codex Desktop reads the setting is unknown"}}
-	// Codex takes the 90% of the window in its catalog, not of the 95% of it that
-	// a thread stores as model_context_window.
-	switch most := t.Window / 10 * 9; {
-	case t.Window == 0:
-		c.Limits = append(c.Limits, "Codex Desktop starts no later than at 90% of the window of a model")
-	case t.Tokens > most:
-		c.Starts = most
-		c.Limits = append(c.Limits, "Codex Desktop starts no later than at 90% of the window")
+	c := Compaction{Starts: t.start(), Checks: []Checkpoint{BeforeRequest},
+		Limits: []string{"checked on the App Server of the bundled CLI; when Codex Desktop reads the settings is unknown",
+			"Codex Desktop takes the largest window that its catalog has for a model where that is smaller"}}
+	// Only for the scope total. With body_after_prefix Codex counts from the end
+	// of the first request on, and has no such limit.
+	if most := t.Window * 9 / 10; c.Starts > most {
+		c.deviates(LatestStart, most, "Codex Desktop starts no later than at 90% of the window")
 	}
+	c.Settings = []tool.Setting{{File: "settings", Key: []string{"model_context_window"}, Value: t.Window},
+		{File: "settings", Key: []string{"model_auto_compact_token_limit"}, Value: c.Starts},
+		{File: "settings", Key: []string{"model_auto_compact_token_limit_scope"}, Value: "total"}}
 	return c
 }
 
-// openCodeStart is where OpenCode starts with an input limit. It keeps 15% of the
-// limit free, and at least 16000 tokens from 32000 on.
-func openCodeStart(input int) int {
-	free := input * 15 / 100
-	if input >= 32000 {
-		free = max(free, 16000)
-	}
-	return input - free
-}
-
 func openCodeCompaction(t Target) Compaction {
-	c := Compaction{Scope: Scope{Model: t.Scope.Model}, Starts: t.Tokens, Checks: []Checkpoint{BeforeRequest},
+	c := Compaction{Scope: t.Scope, Starts: t.start(), Checks: []Checkpoint{BeforeRequest},
 		Needs:  []string{"compaction.auto is not false"},
 		Limits: []string{"OpenCode writes the summary ahead, up to 60000 tokens earlier, unless compaction.background is false"}}
+	buffer := []tool.Setting{{File: "settings", Key: []string{"compaction", "buffer"}, Value: fmt.Sprintf("%d%%", t.Buffer)}}
 	if t.Scope.Model == "" {
-		return reserve(c, t, "OpenCode", "compaction", "buffer")
+		c.Settings = buffer
+		return c
 	}
 	provider, model, _ := strings.Cut(t.Scope.Model, "/")
 	// OpenCode would add a model without a name to the settings of the user.
 	// Delete when Scope holds the provider by itself.
 	if provider == "" || model == "" {
-		return Compaction{Limits: []string{fmt.Sprintf("OpenCode names a model as provider/model, not as %q", t.Scope.Model)}}
+		return noCompaction(NoOption, "OpenCode names a model as provider/model, not as %q", t.Scope.Model)
 	}
-	if t.Window == 0 {
-		return Compaction{Limits: []string{"OpenCode has this only as the input limit of a model, so the target has to tell its window, or this could raise the limit"}}
-	}
-	input := t.Tokens
-	for openCodeStart(input) < t.Tokens {
-		input += t.Tokens - openCodeStart(input)
-	}
-	if input > t.Window {
-		input, c.Starts = t.Window, openCodeStart(t.Window)
-		c.Limits = append(c.Limits, "OpenCode keeps 15% of the window free, and at least 16000 tokens, unless compaction.buffer sets it for every model")
-	}
-	c.Settings = []tool.Setting{{File: "settings", Key: []string{"providers", provider, "models", model, "limit", "input"}, Value: input}}
-	c.Needs = append(c.Needs, "compaction.buffer is not set, because it then decides how much stays free",
-		"OpenCode offers the model, because the setting adds one that it does not know",
-		"the window is from before this setting, because model.List then tells the limit that it sets")
-	c.Limits = append(c.Limits, "OpenCode shows the use of the context against the input limit that this sets")
+	c.Settings = []tool.Setting{{File: "settings", Key: []string{"providers", provider, "models", model, "limit", "input"}, Value: t.Window}}
+	c.Shared = buffer
+	c.Needs = append(c.Needs, "OpenCode offers the model, because the setting adds one that it does not know")
+	c.Limits = append(c.Limits, "OpenCode does not follow a window above the context limit that it has for the model",
+		"OpenCode shows the use of the context against the window that this sets")
 	return c
 }
 
 func piCompaction(t Target) Compaction {
-	c := Compaction{Scope: Scope{Model: t.Scope.Model}, Starts: t.Tokens, Checks: []Checkpoint{BeforeRequest, AfterTurn},
-		Needs:  []string{"compaction.enabled is not false"},
+	provider, model, _ := strings.Cut(t.Scope.Model, "/")
+	// Pi would ignore it without a word. Delete when Scope holds the provider by
+	// itself.
+	if provider == "" || model == "" {
+		return noCompaction(NoOption, "Pi names a model as provider/model, not as %q", t.Scope.Model)
+	}
+	return Compaction{Scope: t.Scope, Starts: t.start(), Checks: []Checkpoint{BeforeRequest, AfterTurn},
+		// Pi takes only tokens for what stays free.
+		Settings: []tool.Setting{{File: "models", Key: []string{"providers", provider, "modelOverrides", model, "contextWindow"}, Value: t.Window},
+			{File: "settings", Key: []string{"compaction", "modelOverrides", t.Scope.Model, "reserveTokens"}, Value: t.Window - t.start()}},
+		Needs:  []string{"compaction.enabled is not false", "Pi offers the model, because it ignores the window of one that it does not know"},
 		Limits: []string{"Pi compacts nothing while the context has fewer recent tokens than compaction.keepRecentTokens, by default 20000"}}
-	if t.Scope.Model == "" {
-		c.Limits = append(c.Limits, "the one that compaction.modelOverrides has for a model counts more")
-		return reserve(c, t, "Pi", "compaction", "reserveTokens")
-	}
-	return reserve(c, t, "Pi", "compaction", "modelOverrides", t.Scope.Model, "reserveTokens")
-}
-
-// reserve sets what a harness keeps free, because it counts from the end of the
-// window.
-func reserve(c Compaction, t Target, harness string, key ...string) Compaction {
-	if t.Window == 0 {
-		return Compaction{Limits: []string{harness + " counts from the end of the window, which the target has to tell"}}
-	}
-	if t.Tokens > t.Window {
-		c.Starts = t.Window
-		c.Limits = append(c.Limits, "it starts no later than at the end of the window")
-	}
-	c.Settings = []tool.Setting{{File: "settings", Key: key, Value: t.Window - c.Starts}}
-	if t.Scope.Model == "" {
-		c.Limits = append(c.Limits, "a model with another window starts as many tokens before its own end")
-	}
-	return c
 }
 
 func antigravityCompaction(t Target) Compaction {
-	c := Compaction{Scope: Scope{Launch: true}, Starts: t.Tokens, Checks: []Checkpoint{BeforeRequest},
-		Limits: []string{"whether the variable reaches a shared server of agy that runs already is unknown"}}
-	switch {
-	case t.Window == 0:
-		c.Limits = append(c.Limits, "Antigravity ignores a target above the window of the model, and starts where its service says")
-	case t.Tokens > t.Window:
-		c.Starts = t.Window
-		c.Limits = append(c.Limits, "Antigravity takes no target above the window")
+	c := Compaction{Scope: Scope{Launch: true}, Starts: t.start(), Checks: []Checkpoint{BeforeRequest},
+		Limits: []string{"whether the variable reaches a shared server of agy that runs already is unknown",
+			"Antigravity has no option for the window, and ignores a start above that of the model"}}
+	if !t.Scope.Launch {
+		c.deviates(LaunchOnly, c.Starts, "Antigravity has this only as a variable for one launch")
 	}
 	if c.Starts < 20000 {
-		c.Starts = 20000
-		c.Limits = append(c.Limits, "Antigravity fails every turn with a target below about 16000 tokens, so this keeps to 20000")
+		c.deviates(EarliestStart, 20000, "Antigravity fails every turn with a start below about 16000 tokens, so this keeps to 20000")
 	}
+	// It takes a percent too, but of the window that its service has for the
+	// model, not of the one in the target.
 	c.Env = map[string]string{"AGY_CLI_AUTO_COMPACT_OVERRIDE": strconv.Itoa(c.Starts)}
 	return c
 }
