@@ -52,6 +52,12 @@ jobs:
             install: |
               commit=$(git ls-remote https://github.com/NousResearch/hermes-agent "refs/tags/v$VERSION^{}" | cut -f1)
               curl -fsSL https://hermesagent.com/install.sh | bash -s -- --commit "$commit" --non-interactive --skip-browser --skip-computer-use --no-gateway-service
+              # The installer runs Hermes once to clear stale bytecode. Test gateways disable
+              # bytecode writes, so compile here until the installer precompiles the checkout.
+              cd ~/.hermes/hermes-agent
+              venv=$(jq -r '.packages.venv.environment' ../installs/*/facts.json)
+              packages=(*/__init__.py)
+              "$venv/bin/python" -I -m compileall -q -j 0 -x '^(tests|evals)/' *.py "${packages[@]%/*}"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
