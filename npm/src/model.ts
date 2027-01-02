@@ -51,13 +51,20 @@ export interface Query extends CallOptions {
 }
 
 /**
- * Starts a process of the harness, asks it, and ends it. No session and no
- * setting changes, but the process keeps its logs and caches where the harness
- * has them. It runs no hooks of Claude Code, unless `args` has `--settings` of
- * its own. It does run the extensions of Pi and the plugins of OpenCode, which
- * can add models; `--no-extensions` leaves out those of Pi. `running` leaves out
- * the session that this opens on Claude Code and Pi, and `serve` passes its
- * start, also where an earlier APK installed the adapters.
+ * Asks the harness for its models without changing settings. Except on OpenCode
+ * and Hermes Agent, it runs a temporary process that leaves sessions unchanged
+ * but can write logs and caches. Claude Code runs no hooks unless `args` has
+ * `--settings` of its own. Pi extensions and OpenCode plugins can add
+ * models; `--no-extensions` leaves out those of Pi. `running` leaves out the
+ * session that this opens on Claude Code and Pi, and `serve` passes its start,
+ * also where an earlier APK installed the adapters.
+ *
+ * On OpenCode, `list` asks the background service for models in `dir`. `env`
+ * locates the service. If none runs, `list` starts one with `env` and leaves it
+ * running, or throws an error with code `not_running` if the service is disabled.
+ * Startup can resume interrupted sessions and make model calls. A running service
+ * uses its own settings and sign-ins. Recent changes may take time to appear.
+ * `args` is ignored.
  *
  * On Hermes Agent it starts nothing and asks the gateway of the home that `env`
  * names, or throws an error with the code `not_running`. `dir` and `args` do not

@@ -671,7 +671,7 @@ auto_approve	dangerous_bypass_launch	antigravity-acp	native	""	ci	""
 auto_approve	dangerous_bypass_launch	claude-stream-json	native	""	ci	""
 auto_approve	dangerous_bypass_launch	pi-rpc	native	""	ci	the harness never asks
 auto_approve	dangerous_bypass_launch	grok-acp	native	""	ci	""
-model_catalog	list	opencode	native	""	ci	"can lack the models of a catalog that OpenCode has not downloaded yet, as ""opencode models"" can; notes in the database of the user that the directory was opened"
+model_catalog	list	opencode	native	""	ci	uses the background service or starts it unless disabled; startup can resume sessions and make model calls; uses the service's settings and sign-ins, ignores Args, and records opening the directory; recent changes and models still downloading may be missing
 model_catalog	list	antigravity-cli	native	""	ci	"reads ""agy models""; the efforts of a model without one in its name are unknown"
 model_catalog	list	claude-code	native	""	2.1.353	the models of the picker; any other one has to be named with --model in the query
 model_catalog	list	codex-desktop	native	""	0.179.0-alpha.5.1	asks an App Server of the bundled CLI, not Codex Desktop; a signed-in one renews models_cache.json

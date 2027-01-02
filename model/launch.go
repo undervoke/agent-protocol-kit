@@ -67,7 +67,8 @@ const (
 )
 
 // ErrNotRunning means that the background process that creates the sessions of
-// the harness does not run, or takes no requests yet. APK does not start it.
+// the harness does not run, or takes no requests yet. APK starts it only for
+// List on OpenCode.
 var ErrNotRunning = errors.New("the background process of the harness is not available")
 
 // launches are by surface, because the ones of a harness can start differently.

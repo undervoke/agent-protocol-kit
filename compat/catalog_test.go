@@ -66,6 +66,7 @@ func TestCodexCatalog(t *testing.T) {
 
 func TestOpenCodeCatalog(t *testing.T) {
 	r := openCodeRig(t)
+	r.startOpenCodeService()
 	m := r.listed(session.OpenCode, "fake/", ".config/opencode/opencode.json")
 	if m.ContextWindow != 80000 {
 		t.Errorf("%+v", m)

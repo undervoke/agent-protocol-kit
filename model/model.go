@@ -78,13 +78,19 @@ var adapters = map[string]adapter{
 	"hermes":      {list: hermesAgent, subagents: hermesSubagents},
 }
 
-// List starts a process of the harness, asks it, and ends it. No session and no
-// setting changes, but the process keeps its logs and caches where the harness
-// has them. It runs no hooks of Claude Code, unless Args has --settings of its
-// own. It does run the extensions of Pi and the plugins of OpenCode, which can
-// add models; --no-extensions leaves out those of Pi. Host.Running leaves out
-// the session that this opens on Claude Code and Pi, and hook.Serve passes its
+// List asks the harness for its models without changing settings. Except on
+// OpenCode and Hermes Agent, it runs a temporary process that leaves sessions
+// unchanged but can write logs and caches. Claude Code runs no hooks unless
+// Args has --settings of its own. Pi extensions and OpenCode plugins can add
+// models; --no-extensions leaves out those of Pi. Host.Running leaves out the
+// session that this opens on Claude Code and Pi, and hook.Serve passes its
 // start, also where an earlier APK installed the adapters.
+//
+// On OpenCode, List asks the background service for models in Dir. Env locates
+// the service. If none runs, List starts one with Env and leaves it running,
+// or returns ErrNotRunning if the service is disabled. Startup can resume
+// interrupted sessions and make model calls. A running service uses its own
+// settings and sign-ins. Recent changes may take time to appear. Args is ignored.
 //
 // On Hermes Agent it starts nothing and asks the gateway of the home that Env
 // names, or returns ErrNotRunning. Dir and Args do not count there. ctx is the

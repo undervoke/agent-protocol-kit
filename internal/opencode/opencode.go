@@ -23,6 +23,11 @@ func Registered(state string) (server Server, err error) {
 	return server, err
 }
 
+// StatusError is the status of an answer other than OK.
+type StatusError int
+
+func (e StatusError) Error() string { return fmt.Sprintf("%d %s", int(e), http.StatusText(int(e))) }
+
 // Do sends one request. The answer can be that the server refused it.
 func (s Server) Do(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, method, s.URL+path, bytes.NewReader(body))
@@ -42,7 +47,7 @@ func (s Server) Get(ctx context.Context, path string, data any) error {
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("opencode answered %s with %s", path, response.Status)
+		return fmt.Errorf("opencode answered %s with %w", path, StatusError(response.StatusCode))
 	}
 	return json.NewDecoder(response.Body).Decode(&struct{ Data any }{data})
 }

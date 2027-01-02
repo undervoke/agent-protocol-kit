@@ -2,12 +2,17 @@ package model
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"net/http"
 	"net/url"
+	"runtime"
+	"strings"
+	"syscall"
 	"time"
 
+	"github.com/undervoke/agent-protocol-kit/internal/host"
 	"github.com/undervoke/agent-protocol-kit/internal/opencode"
 )
 
@@ -18,27 +23,40 @@ type openCodeModel struct {
 	Variants             []struct{ ID string }
 }
 
-// openCode asks a server of its own on the database of the user, which has the
-// sign-ins. The server notes there that the directory was opened. The list can
-// lack the models of a catalog that OpenCode has not downloaded yet, as that of
-// "opencode models" can.
-func openCode(ctx context.Context, q Query) ([]Model, error) {
-	password := rand.Text()
-	q.Env = append(q.environment(), "OPENCODE_PASSWORD="+password)
-	p, err := start(q.command(ctx, "opencode", "serve", "--stdio", "--port", "0"))
+// A short-lived server can exit after using a refresh token but before saving
+// its replacement. Let the service finish refreshing after List returns.
+func openCodeCatalog(ctx context.Context, q Query) ([]openCodeModel, error) {
+	l := Launch{Dir: q.Dir, Env: q.Env}
+	dir, err := l.dir()
 	if err != nil {
 		return nil, err
 	}
-	defer p.close()
-	var server struct{ URL string }
-	line, err := p.stdout.ReadBytes('\n')
-	if err != nil {
-		return nil, p.failed(err)
+	ask := func() ([]openCodeModel, error) {
+		server, err := opencode.Registered(host.Dir(l.getenv, "XDG_STATE_HOME", ".local/state"))
+		if err != nil {
+			return nil, err
+		}
+		return openCodeOffer(ctx, server, dir)
 	}
-	if err := json.Unmarshal(line, &server); err != nil {
-		return nil, fmt.Errorf("opencode: %w: %s", err, line)
+	offered, err := ask()
+	refused := syscall.ECONNREFUSED
+	if runtime.GOOS == "windows" {
+		// Winsock returns WSAECONNREFUSED. Go's ECONNREFUSED is synthetic here.
+		refused = syscall.Errno(10061)
 	}
-	offered, err := openCodeOffer(ctx, opencode.Server{URL: server.URL, Password: password}, "")
+	// On any other error a service may run, and "service start" ends one that
+	// does not answer.
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, refused) {
+		if err := startOpenCode(ctx, q); err != nil {
+			return nil, err
+		}
+		return ask()
+	}
+	return offered, err
+}
+
+func openCode(ctx context.Context, q Query) ([]Model, error) {
+	offered, err := openCodeCatalog(ctx, q)
 	var list []Model
 	for _, m := range offered {
 		if !m.Enabled {
@@ -56,18 +74,36 @@ func openCode(ctx context.Context, q Query) ([]Model, error) {
 	return list, err
 }
 
-// openCodeOffer waits for the plugins of OpenCode, which provide the models. dir
-// is the directory to ask for, or "" for that of the server.
-func openCodeOffer(ctx context.Context, server opencode.Server, dir string) (offered []openCodeModel, err error) {
-	at := ""
-	if dir != "" {
-		at = "?" + url.Values{"location[directory]": {dir}}.Encode()
+// startOpenCode starts the background service and waits until it takes requests.
+func startOpenCode(ctx context.Context, q Query) error {
+	q.Args = nil
+	// List honors disabled for automatic startup. An explicit "service start"
+	// still works when disabled is true. Drop this check if List switches to
+	// a command that reports disabled without starting the service.
+	disabled, err := q.printed(ctx, "opencode", "service", "get", "disabled")
+	if err != nil {
+		return err
 	}
+	if strings.TrimSpace(disabled) == "true" {
+		return fmt.Errorf("%w: disabled is true for the OpenCode service", ErrNotRunning)
+	}
+	_, err = q.printed(ctx, "opencode", "service", "start")
+	return err
+}
+
+// openCodeOffer waits for the plugins of OpenCode, which provide the models, in
+// the directory dir. A service that still starts answers with 503.
+func openCodeOffer(ctx context.Context, server opencode.Server, dir string) (offered []openCodeModel, err error) {
+	at := "?" + url.Values{"location[directory]": {dir}}.Encode()
 	plugins := []struct{}{}
 	for began := time.Now(); len(plugins) == 0 && time.Since(began) < 5*time.Second; time.Sleep(25 * time.Millisecond) {
-		if err := server.Get(ctx, "/api/plugin"+at, &plugins); err != nil {
+		err = server.Get(ctx, "/api/plugin"+at, &plugins)
+		if err != nil && !errors.Is(err, opencode.StatusError(http.StatusServiceUnavailable)) {
 			return nil, err
 		}
+	}
+	if err != nil {
+		return nil, err
 	}
 	err = server.Get(ctx, "/api/model"+at, &offered)
 	return offered, err
