@@ -69,12 +69,12 @@ type adapter struct {
 }
 
 var adapters = map[string]adapter{
-	"claude-code": {claude, claudeCompaction, claudeStarts, claudeSubagents},
-	"codex":       {codexDesktop, codexCompaction, nil, codexSubagents},
-	"opencode":    {openCode, openCodeCompaction, nil, openCodeSubagents},
-	"pi":          {pi, piCompaction, piStarts, nil},
-	"antigravity": {antigravity, antigravityCompaction, nil, nil},
-	"grok":        {grok, grokCompaction, nil, grokSubagents},
+	"claude-code": {list: claude, compactAt: claudeCompaction, starts: claudeStarts, subagents: claudeSubagents},
+	"codex":       {list: codexDesktop, compactAt: codexCompaction, subagents: codexSubagents},
+	"opencode":    {list: openCode, compactAt: openCodeCompaction, subagents: openCodeSubagents},
+	"pi":          {list: pi, compactAt: piCompaction, starts: piStarts},
+	"antigravity": {list: antigravity, compactAt: antigravityCompaction},
+	"grok":        {list: grok, compactAt: grokCompaction, subagents: grokSubagents},
 	"hermes":      {list: hermesAgent, subagents: hermesSubagents},
 }
 
