@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/undervoke/agent-protocol-kit/internal/claude"
 	"github.com/undervoke/agent-protocol-kit/session"
 	"github.com/undervoke/agent-protocol-kit/tool"
 )
@@ -207,16 +208,8 @@ func (c *Compaction) deviates(kind Deviation, starts int, limit string) {
 	c.Limits = append(c.Limits, limit)
 }
 
-const (
-	// claudeSummary is what Claude Code takes off the window it is given before
-	// it counts a percent of it: the room for the summary. Measured on 2.1.358,
-	// and not in its documentation.
-	claudeSummary = 20000
-	// claudeReserve is what it keeps free in any case.
-	claudeReserve = claudeSummary + 13000
-	// claudeLeast is the smallest window that it takes.
-	claudeLeast = 100000
-)
+// claudeLeast is the smallest window that Claude Code takes.
+const claudeLeast = 100000
 
 func claudeCompaction(t Target) Compaction {
 	if t.Scope.Model == "default" {
@@ -233,10 +226,10 @@ func claudeCompaction(t Target) Compaction {
 	window := t.Window
 	if window < claudeLeast {
 		window = claudeLeast
-		c.deviates(EarliestStart, window-claudeReserve, "Claude Code takes no window below 100000 tokens, which starts at 67000")
+		c.deviates(EarliestStart, window-claude.Reserve, "Claude Code takes no window below 100000 tokens, which starts at 67000")
 	}
-	if c.Starts != window-claudeReserve {
-		c.deviates(FixedBuffer, window-claudeReserve, "Claude Code keeps 33000 tokens of the window free, whatever the buffer")
+	if c.Starts != window-claude.Reserve {
+		c.deviates(FixedBuffer, window-claude.Reserve, "Claude Code keeps 33000 tokens of the window free, whatever the buffer")
 	}
 	c.Needs = append(c.Needs, claudeUnset, "no launch has --autocompact, which counts more")
 	key := []string{"autoCompactWindow"}
@@ -249,10 +242,7 @@ func claudeCompaction(t Target) Compaction {
 	return c
 }
 
-const (
-	claudePercent = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
-	claudeUnset   = "CLAUDE_CODE_AUTO_COMPACT_WINDOW and " + claudePercent + " are not set, also not by the env of a settings file, because both count more"
-)
+const claudeUnset = "CLAUDE_CODE_AUTO_COMPACT_WINDOW and " + claude.PercentVariable + " are not set, also not by the env of a settings file, because both count more"
 
 // claudeLaunch sets the window with an option, and a buffer above what Claude
 // Code keeps free anyway with a variable. As a setting that variable would count
@@ -260,7 +250,8 @@ const (
 func (c *Compaction) claudeLaunch(t Target) {
 	window := max(t.Window, claudeLeast)
 	c.Args = []string{"--autocompact", strconv.Itoa(window)}
-	if latest := window - claudeReserve; t.start() >= latest {
+	latest := window - claude.Reserve
+	if t.start() >= latest {
 		c.Needs = append(c.Needs, claudeUnset)
 		if t.start() > latest {
 			c.deviates(LatestStart, latest, "Claude Code starts no later than 33000 tokens before the end of the window")
@@ -268,16 +259,16 @@ func (c *Compaction) claudeLaunch(t Target) {
 		return
 	}
 	// Rounded down, so that no less than the buffer stays free.
-	percent := max(t.start()*100/(window-claudeSummary), 1)
-	c.Env = map[string]string{claudePercent: strconv.Itoa(percent)}
-	c.Needs = append(c.Needs, "CLAUDE_CODE_AUTO_COMPACT_WINDOW is not set, and the env of a settings file sets neither it nor "+claudePercent+", because these count more")
+	percent := claude.Percent(latest, t.start())
+	c.Env = map[string]string{claude.PercentVariable: strconv.Itoa(percent)}
+	c.Needs = append(c.Needs, "CLAUDE_CODE_AUTO_COMPACT_WINDOW is not set, and the env of a settings file sets neither it nor "+claude.PercentVariable+", because these count more")
 	c.Limits = append(c.Limits, "the percent counts from 20000 tokens below the window, as measured on Claude Code 2.1.358 and not documented",
 		"the percent also counts for the subagents of the launch",
 		"session.ContextUsage does not see the percent, and tells 33000 tokens below the window for where compaction starts")
 	if t.Window < claudeLeast {
 		c.Limits = append(c.Limits, "Claude Code takes no window below 100000 tokens, so this sets that one, with a percent that starts where the target asks")
 	}
-	if starts := (window - claudeSummary) * percent / 100; starts != t.start() {
+	if starts := claude.StartsAt(latest, float64(percent)); starts != t.start() {
 		c.deviates(Rounded, starts, "Claude Code is given whole percents only")
 	}
 }

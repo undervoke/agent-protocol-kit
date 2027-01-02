@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/undervoke/agent-protocol-kit/internal/claude"
 	"github.com/undervoke/agent-protocol-kit/internal/host"
 )
 
-// claude asks over the control protocol of stream-json, which the Agent SDK
+// claudeCode asks over the control protocol of stream-json, which the Agent SDK
 // uses too.
-func claude(ctx context.Context, q Query) ([]Model, error) {
+func claudeCode(ctx context.Context, q Query) ([]Model, error) {
 	var offered struct {
 		Models []struct {
 			Value, DisplayName    string
@@ -55,9 +56,8 @@ func (q Query) claudeWindow(ctx context.Context, model string) (int, error) {
 func claudeStarts(ctx context.Context, q CompactionQuery) (int, error) {
 	// A percentage override moves where Claude Code compacts, but not what it
 	// reports. Delete both checks for it when get_context_usage follows it.
-	const override = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
 	overridden := func(entry string) bool {
-		value, found := strings.CutPrefix(entry, override+"=")
+		value, found := strings.CutPrefix(entry, claude.PercentVariable+"=")
 		return found && value != ""
 	}
 	if !q.AllowProvider || slices.ContainsFunc(q.environment(), overridden) {
@@ -73,7 +73,7 @@ func claudeStarts(ctx context.Context, q CompactionQuery) (int, error) {
 	var settings struct {
 		Effective struct{ Env map[string]string }
 	}
-	if err := p.claudeControl(claudeRequest{Subtype: "get_settings"}, &settings); err != nil || settings.Effective.Env[override] != "" {
+	if err := p.claudeControl(claudeRequest{Subtype: "get_settings"}, &settings); err != nil || settings.Effective.Env[claude.PercentVariable] != "" {
 		return 0, err
 	}
 	// Claude Code can answer before its server told it whether a model has a

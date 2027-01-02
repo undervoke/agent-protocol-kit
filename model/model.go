@@ -74,7 +74,7 @@ type adapter struct {
 }
 
 var adapters = map[string]adapter{
-	"claude-code": {list: claude, compactAt: claudeCompaction, starts: claudeStarts, subagents: claudeSubagents},
+	"claude-code": {list: claudeCode, compactAt: claudeCompaction, starts: claudeStarts, subagents: claudeSubagents},
 	"codex":       {list: codexDesktop, compactAt: codexCompaction, subagents: codexSubagents},
 	"opencode":    {list: openCode, compactAt: openCodeCompaction, bufferAlone: true, subagents: openCodeSubagents},
 	"pi":          {list: pi, compactAt: piCompaction, starts: piStarts},

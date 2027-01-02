@@ -1,5 +1,5 @@
 // Package claude leaves requests for the plugin in message/claude, which runs in
-// a Claude Code session.
+// a Claude Code session, and works out where Claude Code starts to compact.
 package claude
 
 import (
