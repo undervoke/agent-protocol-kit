@@ -13,7 +13,7 @@ var agyEfforts = []string{"none", "low", "medium", "high", "xhigh", "max"}
 // model, such as "gemini-4-neon-high" and "Gemini 4 Neon (High)". A worker
 // would tell the same, but only in a conversation that it leaves behind.
 func antigravity(ctx context.Context, q Query) ([]Model, error) {
-	out, err := q.printed(ctx, "agy")
+	out, err := q.printed(ctx, "agy", "models")
 	if err != nil {
 		return nil, err
 	}

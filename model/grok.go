@@ -11,7 +11,7 @@ import (
 // "  * grok-4.6 (default)" and "  - grok-4.5".
 func grok(ctx context.Context, q Query) ([]Model, error) {
 	q.Env = append(q.environment(), "GROK_DISABLE_AUTOUPDATER=1")
-	out, err := q.printed(ctx, "grok")
+	out, err := q.printed(ctx, "grok", "models")
 	if err != nil {
 		return nil, err
 	}

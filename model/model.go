@@ -111,15 +111,15 @@ func (q Query) command(ctx context.Context, name string, args ...string) *exec.C
 	return cmd
 }
 
-// printed returns what the models command of a harness prints.
-func (q Query) printed(ctx context.Context, name string) (string, error) {
-	q.Args = append(slices.Clip(q.Args), "models")
+// printed returns what a command of a harness prints.
+func (q Query) printed(ctx context.Context, name string, args ...string) (string, error) {
+	q.Args = append(slices.Clip(q.Args), args...)
 	cmd := q.command(ctx, name)
 	var said strings.Builder
 	cmd.Stderr = &said
 	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("%s models: %w: %s", name, err, strings.TrimSpace(said.String()))
+		return "", fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(said.String()))
 	}
 	return string(out), nil
 }
