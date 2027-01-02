@@ -1,1 +1,1 @@
-{ "name": "agent-protocol-kit", "version": "0.3.0", "description": "Compacts the idle session or renames it when agent-protocol-kit asks for it, and tells how full its context is" }
+{ "name": "agent-protocol-kit", "version": "0.4.0", "description": "Compacts the idle session or renames it when agent-protocol-kit asks for it, and tells how full its context is" }

@@ -263,8 +263,7 @@ func (c *Compaction) claudeLaunch(t Target) {
 	c.Env = map[string]string{claude.PercentVariable: strconv.Itoa(percent)}
 	c.Needs = append(c.Needs, "CLAUDE_CODE_AUTO_COMPACT_WINDOW is not set, and the env of a settings file sets neither it nor "+claude.PercentVariable+", because these count more")
 	c.Limits = append(c.Limits, "the percent counts from 20000 tokens below the window, as measured on Claude Code 2.1.358 and not documented",
-		"the percent also counts for the subagents of the launch",
-		"session.ContextUsage does not see the percent, and tells 33000 tokens below the window for where compaction starts")
+		"the percent also counts for the subagents of the launch")
 	if t.Window < claudeLeast {
 		c.Limits = append(c.Limits, "Claude Code takes no window below 100000 tokens, so this sets that one, with a percent that starts where the target asks")
 	}

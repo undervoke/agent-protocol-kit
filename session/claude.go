@@ -112,14 +112,23 @@ func usageClaude(_ context.Context, h Host, id string) (reading, error) {
 		Model                                   string
 		Used, Window, CompactWindow, CompactsAt int
 		AutoCompact                             bool
+		Percent                                 *float64 // missing with an earlier plugin
 	}
 	if err := readJSON(path, &kept); errors.Is(err, fs.ErrNotExist) {
 		return reading{}, missingAdapter("no session with the current plugin of message.ClaudeCompactor told its usage")
 	} else if err != nil {
 		return reading{}, err
 	}
+	if kept.Percent == nil {
+		return reading{}, missingAdapter("the session has an earlier plugin of message.ClaudeCompactor")
+	}
+	// Claude Code tells where it would start without the percent.
+	starts, source := claude.StartsAt(kept.CompactsAt, *kept.Percent), SourceReported
+	if starts != kept.CompactsAt {
+		source = SourceDerived
+	}
 	return reading{Model: kept.Model, Used: kept.Used, UsedSource: SourceProvider, Window: kept.Window, CompactWindow: kept.CompactWindow,
-		CompactsAt: kept.CompactsAt, StartSource: SourceReported, AutoCompact: automatic(kept.AutoCompact), MeasuredAt: changed(path)}, nil
+		CompactsAt: starts, StartSource: source, AutoCompact: automatic(kept.AutoCompact), MeasuredAt: changed(path)}, nil
 }
 
 // renameClaude leaves an open session to the process that has it, which would

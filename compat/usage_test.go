@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/undervoke/agent-protocol-kit/message"
+	models "github.com/undervoke/agent-protocol-kit/model"
 	"github.com/undervoke/agent-protocol-kit/session"
 )
 
@@ -51,18 +52,28 @@ func (r *rig) forgets(id session.Identity) {
 	r.wait("the usage to be unknown after the compaction", func() bool { return r.usage(id).Used == nil })
 }
 
+// It also covers an update that no longer shows the plugin the percent of a
+// launch plan, or the start that the percent counts from. The reading then tells
+// a later start than the plan, and a meter shows room that is not there.
 func TestClaudeContextUsage(t *testing.T) {
 	r := claudeRig(t)
+	plan, err := models.CompactAt(session.ClaudeCode, models.Target{Window: 400000, Buffer: 10, Scope: models.Scope{Launch: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range plan.Env {
+		r.vars = append(r.vars, name+"="+value)
+	}
 	for name, content := range message.ClaudeCompactor() {
 		r.write("plugin/"+name, content)
 	}
 	r.m.script = []reply{{Text: "A0", Used: 30000}}
 	id := session.Identity{Harness: "claude-code", ID: "6f1f1a52-0000-4000-8000-000000000021"}
-	r.terminal("claude", "--session-id", id.ID, "--plugin-dir", filepath.Join(r.home, "plugin"), "--autocompact", "200000")
+	r.terminal("claude", append(plan.Args, "--session-id", id.ID, "--plugin-dir", filepath.Join(r.home, "plugin"))...)
 	r.send(id, "OPEN-0")
 	got := r.fills(id, 30000)
-	r.compactsAt(got, r.m.asks(0), 1000000, 167000, session.SourceReported)
-	if got.CompactWindow == nil || *got.CompactWindow != 200000 {
+	r.compactsAt(got, r.m.asks(0), 1000000, plan.Starts, session.SourceDerived)
+	if got.CompactWindow == nil || *got.CompactWindow != 400000 {
 		t.Fatalf("compact window: %v", got.CompactWindow)
 	}
 	r.compactIdle(id)

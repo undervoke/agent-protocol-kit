@@ -829,7 +829,7 @@ context_usage	used	pi-rpc	unsupported	""	""	""
 context_usage	used	grok-acp	unsupported	""	""	""
 context_usage	compacts_at	opencode	native	2.5.1	ci	missing until the service has loaded the project of the session
 context_usage	compacts_at	antigravity-cli	native	""	ci	that of the last answer
-context_usage	compacts_at	claude-code	adapter	2.1.358	ci	as used; CLAUDE_AUTOCOMPACT_PCT_OVERRIDE moves the start of the compaction but not what Claude Code tells; missing before the first answer while a model can still get a smaller window
+context_usage	compacts_at	claude-code	adapter	2.1.358	ci	as used; Claude Code does not tell a start that CLAUDE_AUTOCOMPACT_PCT_OVERRIDE moves, so APK derives it; missing before the first answer while a model can still get a smaller window
 context_usage	compacts_at	codex-desktop	unsupported	""	""	APK does not read it yet
 context_usage	compacts_at	pi	adapter	1.11.0	ci	as used
 context_usage	compacts_at	grok-cli	adapter	2.0.25	ci	derived from config.toml of GROK_HOME; what an administrator, managed_config.toml or GROK_CONFIG sets is not seen

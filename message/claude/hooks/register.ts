@@ -93,12 +93,16 @@ async function look($: EngineInterface, kind: 'compact' | 'rename') {
 
 // measure estimates nothing at the provider. Only after the first answer does
 // Claude Code know whether a model gets a smaller window than its own.
+// The usage does not tell of the variable, and Claude Code ignores it where it
+// waits for the limit of the model, which it calls auto.
 async function measure($: EngineInterface) {
   const { context } = await $.session.usage({ breakdown: 'summary' })
   const { tokens: used, window, breakdown } = context
   if (!breakdown) return
   const settled = used !== undefined || breakdown.autocompactSource !== 'model-default'
+  const override = breakdown.autocompactSource === 'auto' ? undefined : await $.env.get('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE')
   return {
+    percent: Number.parseFloat(override ?? '') || 0, // as Claude Code reads it
     model: await $.session.model(), used, window, autoCompact: breakdown.isAutoCompactEnabled,
     ...(settled && { compactWindow: breakdown.rawMaxTokens, compactsAt: breakdown.autoCompactThreshold }),
   }
